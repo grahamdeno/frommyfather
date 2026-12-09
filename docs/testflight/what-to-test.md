@@ -15,3 +15,6 @@ Report: anything that looked wrong, any step that took more than one try, and wh
 7. The home screen label: is "From My Father" cut off? If it is, say so (the name under the icon can be shorter than the store name).
 8. Turn iCloud Drive off for From My Father, write a note: For your family should say the copy is only on this phone, and Home shows a line. Turn it back on: the next copy goes to iCloud Drive and the On My iPhone copy disappears.
 9. Delete the app and install it again from TestFlight. Start, write a note. The For your family page should say "Checking" or offer Keep both, and the earlier "Notes 2026.txt" in iCloud Drive must be unchanged. Tap Keep both: a "Notebook from [month year]" folder appears inside From My Father with the new note.
+10. Repeat check 9 with the phone in airplane mode until after Start: the family page should stay at Checking, never Copied, until the phone is back online.
+11. Reinstall a second time in the same month and tap Keep both: expect it may take two taps, ending in a "Notebook from [month year] 2" folder.
+12. In Files, confirm the hidden marker reached iCloud: after the first copy, Copy now on the next visit says Copied, not Checking.

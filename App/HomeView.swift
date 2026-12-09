@@ -17,7 +17,7 @@ struct HomeView: View {
                         }
                     }
                     if let last = store.lastExport,
-                       (last.problem != nil && last.problem != .checking) || (last.problem == nil && last.place == .onThisPhone) {
+                       last.problem != nil || last.place == .onThisPhone {
                         NavigationLink(value: Destination.family) {
                             Text(Copy.Home.familyProblem)
                                 .font(Theme.label)

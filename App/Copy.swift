@@ -53,7 +53,7 @@ enum Copy {
         static let delete = "Delete"
         static let deleteConfirm = "Delete this note? It can't be brought back."
         static let edited = "Edited"
-        static let cannotOpen = "This private note can't be opened on this phone. Its key isn't here."
+        static let cannotOpen = "This private note can't be opened on this phone. Its key isn't here. The key may still arrive from iCloud Keychain, so delete it only if you're sure it never will."
     }
 
     enum Private {
@@ -97,7 +97,7 @@ enum Copy {
         static let keyWaiting = "The key for your private notes isn't on this phone, so this private note was not saved. It comes from iCloud Keychain: check that it is on in Settings, under your name, then iCloud. It can take a while to arrive after iCloud Keychain is turned on. Notes For them can still be saved."
         static let keyMismatch = "This phone has a different key from the one your private notes were locked with, so this private note was not saved. Nothing was changed. Check that you are signed in to the same Apple Account with iCloud Keychain on."
         static let cannotDelete = "That note could not be deleted. Nothing was changed. Try again."
-        static let recovered = "Your notebook file could not be read, so From My Father opened the copy saved just before it. The most recent change may be missing."
+        static let recovered = "Your notebook file could not be read, so From My Father opened its second copy. The unreadable file was kept aside, not deleted. Check that your latest notes are here."
         static let ok = "OK"
     }
 }

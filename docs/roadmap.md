@@ -112,6 +112,8 @@ As a writer, I want one page explaining how my family gets the notes so that the
 
 ## Small follow-ups
 
+- Logged (review 3 R3-4, review 4 R4-4): a cached iCloud listing races with Keep both and can refuse the new folder until restart (fails closed); repeat Keep both taps can leave empty folders. Not approved for 1.0.
+
 - A note changed from For them to Private, or deleted, leaves the family copy at the next copy (seconds later). The
   copy rewrites every year file, and removes a year file when no For them note of that year remains
   (`FamilyFolder.isYearFile`). Device check in the first test build.
