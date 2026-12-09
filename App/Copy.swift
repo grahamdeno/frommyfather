@@ -25,6 +25,7 @@ enum Copy {
         static let privateLocked = "A private note came back. Unlock to read it."
         static let privateWaiting = "Only notes For them come back on their own. Unlock to have a private one come back."
         static let dismiss = "OK"
+        static let familyProblem = "Your notes aren't reaching the family folder right now. Open For your family to see why."
     }
 
     enum Write {
@@ -58,6 +59,7 @@ enum Copy {
         static let reason = "Unlock your private notes."
         static let cancel = "Not now"
         static let noPasscode = "Set a passcode for this phone in the Settings app to unlock private notes."
+        static let keyMissing = "Your private notes can't be opened on this phone yet. Their key comes from iCloud Keychain: check that it is on in Settings, under your name, then iCloud. It can take a few minutes to arrive."
     }
 
     enum Family {
@@ -79,7 +81,11 @@ enum Copy {
         static func copied(_ when: String) -> String { "Copied to iCloud Drive \(when)." }
         static func copiedLocal(_ when: String) -> String { "Copied \(when), but only to this phone. iCloud Drive is off, so your family could not reach these files. Turn on iCloud Drive in Settings." }
         static func failed(_ when: String) -> String { "The last copy failed \(when). Your notes are safe in the app. Tap Copy now to try again." }
-        static let otherNotebook = "The Kept folder in iCloud Drive holds notes from an earlier Kept notebook, perhaps from before the app was reinstalled. Kept will not change or remove them, so nothing new is being copied. Your notes are safe in the app. Contact support to keep both."
+        static let otherNotebook = "The Kept folder in iCloud Drive holds notes from an earlier Kept notebook, perhaps from before the app was reinstalled. Kept will not change or remove them, so nothing new is being copied yet. Your notes are safe in the app."
+        static let keepBoth = "Keep both"
+        static let keepBothHint = "The earlier files stay exactly as they are. This notebook is copied into its own folder inside Kept."
+        static let checking = "Checking the Kept folder in iCloud Drive before the first copy. This can take a minute after installing. Tap Copy now to check again."
+        static func folderName(_ name: String) -> String { "This notebook is copied into the folder \(name), inside Kept." }
     }
 
     enum Errors {
@@ -87,8 +93,9 @@ enum Copy {
         static let newerSchema = "Your notebook was saved by a newer version of Kept. Update the app to read it. Nothing has been changed."
         static let cannotSave = "That note could not be saved. Your writing is still here. Try Save again."
         static let cannotSeal = "That private note could not be locked, so it was not saved. Check that iCloud Keychain is on, then try again."
-        static let keyWaiting = "The key for your private notes hasn't arrived from iCloud Keychain yet, so this private note was not saved. Check that iCloud Keychain is on, then try again in a few minutes. Notes For them can still be saved."
+        static let keyWaiting = "The key for your private notes isn't on this phone, so this private note was not saved. It comes from iCloud Keychain: check that it is on in Settings, under your name, then iCloud. It can take a few minutes to arrive. Notes For them can still be saved."
         static let keyMismatch = "This phone has a different key from the one your private notes were locked with, so this private note was not saved. Nothing was changed. Check that you are signed in to the same Apple Account with iCloud Keychain on."
+        static let cannotDelete = "That note could not be deleted. Nothing was changed. Try again."
         static let recovered = "Your notebook file could not be read, so Kept opened the copy saved just before it. The most recent change may be missing."
         static let ok = "OK"
     }

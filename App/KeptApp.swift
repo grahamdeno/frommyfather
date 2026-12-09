@@ -18,10 +18,10 @@ struct KeptApp: App {
             case .background:
                 store.didEnterBackground()
                 // Ask iOS for time to finish the family copy before the app is suspended.
-                let task = UIApplication.shared.beginBackgroundTask(withName: "FamilyCopy")
+                let time = BackgroundTime(name: "FamilyCopy")
                 Task {
                     await store.exportNow()
-                    UIApplication.shared.endBackgroundTask(task)
+                    time.end()
                 }
             default:
                 break
@@ -57,5 +57,24 @@ struct ErrorScreen: View {
             .foregroundStyle(Theme.ink)
             .padding(Theme.pad)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+/// Asks iOS for time to finish the family copy after the app leaves the screen, and ends it exactly once: when the
+/// copy finishes, or when iOS says time is up (the next save or visit copies again).
+@MainActor
+final class BackgroundTime {
+    private var id: UIBackgroundTaskIdentifier = .invalid
+
+    init(name: String) {
+        id = UIApplication.shared.beginBackgroundTask(withName: name) { [weak self] in
+            MainActor.assumeIsolated { self?.end() }
+        }
+    }
+
+    func end() {
+        guard id != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(id)
+        id = .invalid
     }
 }

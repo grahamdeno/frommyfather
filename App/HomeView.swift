@@ -16,6 +16,14 @@ struct HomeView: View {
                             WordButton(title: Copy.Home.dismiss) { store.dismissNotice() }
                         }
                     }
+                    if let problem = store.lastExport?.problem, problem != .checking {
+                        NavigationLink(value: Destination.family) {
+                            Text(Copy.Home.familyProblem)
+                                .font(Theme.label)
+                                .foregroundStyle(Theme.accent)
+                                .frame(maxWidth: .infinity, minHeight: Theme.minTarget, alignment: .leading)
+                        }
+                    }
                     ReturnedNote()
                     VStack(spacing: 12) {
                         WordButton(title: Copy.Home.morning, prominent: true) { writing = .morning }

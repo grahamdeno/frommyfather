@@ -24,6 +24,10 @@ final class NotebookStore {
     private let copier = FamilyCopier()
     @ObservationIgnored private var opened: [UUID: [NotePart]] = [:]
     @ObservationIgnored private var exportTask: Task<Void, Never>?
+    /// Each copy waits for the one before it, so copies never overlap or finish out of order.
+    @ObservationIgnored private var copyChain: Task<Void, Never>?
+    /// iCloud's listing of the family folder, fetched once per launch before the folder can be claimed.
+    @ObservationIgnored private var iCloudNames: Set<String>?
     /// True at launch and after the app went to the background. Face ID briefly makes the app inactive, and that
     /// must not swap the note that came back.
     @ObservationIgnored private var needsReturn = true
@@ -136,16 +140,20 @@ final class NotebookStore {
         }
     }
 
-    func delete(_ id: UUID) {
+    /// Returns false, changes nothing, and sets `saveError` if the deletion could not be saved.
+    @discardableResult
+    func delete(_ id: UUID) -> Bool {
         let before = notebook
         notebook.notes.removeAll { $0.id == id }
-        if persist() {
-            opened[id] = nil
-            if returnedID == id { returnedID = nil }
-        } else {
+        guard persist() else {
             notebook = before
-            saveError = Copy.Errors.cannotSave
+            saveError = Copy.Errors.cannotDelete
+            return false
         }
+        saveError = nil
+        opened[id] = nil
+        if returnedID == id { returnedID = nil }
+        return true
     }
 
     /// Applies a change and saves; if either step fails, nothing changes and `saveError` says why. The screen never
@@ -184,30 +192,44 @@ final class NotebookStore {
         return try NoteSealing.prepare(draft, with: sealerForWriting(&notebook))
     }
 
-    /// The sealer for saving a private note. Creates the key only when this notebook has never had one and holds no
-    /// sealed notes; otherwise loads it and checks it is the same key.
+    /// The sealer for saving a private note, following KeptCore's tested `KeyRule`: a new key only when no sealed
+    /// note exists; otherwise only the key that sealed them.
     private func sealerForWriting(_ notebook: inout Notebook) throws -> Sealer {
-        if let key = try KeyStore.load() {
-            let fingerprint = Sealer.fingerprint(of: key)
-            if let expected = notebook.keyFingerprint {
-                guard expected == fingerprint else { throw KeyProblem.mismatch }
-            } else {
-                guard !notebook.hasSealedNotes else { throw KeyProblem.mismatch }
-                notebook.keyFingerprint = fingerprint
-            }
+        guard let notebookID = notebook.notebookID else { throw KeyProblem.waitingForKeychain }
+        let loaded = try KeyStore.load(notebookID: notebookID)
+        let decision = KeyRule.decide(
+            storedFingerprint: notebook.keyFingerprint,
+            hasSealedNotes: notebook.hasSealedNotes,
+            loadedFingerprint: loaded.map(Sealer.fingerprint(of:))
+        )
+        switch decision {
+        case .use(let adopt):
+            guard let key = loaded else { throw KeyProblem.waitingForKeychain }
+            if adopt { notebook.keyFingerprint = Sealer.fingerprint(of: key) }
             return Sealer(keyData: key)
+        case .create:
+            let key = try KeyStore.create(Sealer.newKeyData(), notebookID: notebookID)
+            notebook.keyFingerprint = Sealer.fingerprint(of: key)
+            return Sealer(keyData: key)
+        case .waitingForKeychain:
+            throw KeyProblem.waitingForKeychain
+        case .mismatch:
+            throw KeyProblem.mismatch
         }
-        guard notebook.keyFingerprint == nil, !notebook.hasSealedNotes else { throw KeyProblem.waitingForKeychain }
-        let key = try KeyStore.create(Sealer.newKeyData())
-        notebook.keyFingerprint = Sealer.fingerprint(of: key)
-        return Sealer(keyData: key)
     }
 
     /// The sealer for reading. Never creates a key.
     private func sealerForReading() -> Sealer? {
-        guard let key = try? KeyStore.load() else { return nil }
+        guard let notebookID = notebook.notebookID, let key = try? KeyStore.load(notebookID: notebookID) else { return nil }
         if let expected = notebook.keyFingerprint, expected != Sealer.fingerprint(of: key) { return nil }
         return Sealer(keyData: key)
+    }
+
+    /// True when private notes exist but none can be opened with the key on this phone.
+    private var privateNotesUnreadable: Bool {
+        guard let first = notebook.notes.first(where: { $0.audience == .private }), let sealed = first.sealed else { return false }
+        guard let sealer = sealerForReading() else { return true }
+        return (try? sealer.open(sealed)) == nil
     }
 
     // MARK: Reading
@@ -237,6 +259,9 @@ final class NotebookStore {
             privateUnlocked = try await context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: Copy.Private.reason)
         } catch {
             privateUnlocked = false
+        }
+        if privateUnlocked, privateNotesUnreadable {
+            unlockMessage = Copy.Private.keyMissing
         }
         if privateUnlocked, returnedID == nil {
             chooseReturn()
@@ -284,14 +309,42 @@ final class NotebookStore {
         }
     }
 
-    /// Copies For them notes to the family folder. Copies run one at a time, in the order asked.
+    /// Copies For them notes to the family folder. Each copy waits for the previous one and then writes the
+    /// notebook as it is at that moment, so the folder always ends at the latest state.
     func exportNow() async {
+        let previous = copyChain
+        let task = Task { @MainActor [weak self] in
+            await previous?.value
+            await self?.runCopy()
+        }
+        copyChain = task
+        await task.value
+    }
+
+    private func runCopy() async {
         guard loadError == nil, let id = notebook.notebookID else { return }
+        if iCloudNames == nil {
+            iCloudNames = await ICloudListing.names(in: notebook.familyFolderName)
+        }
         let files = FamilyExport.files(for: notebook)
-        let result = await copier.write(files, notebookID: id)
+        let result = await copier.write(files, notebookID: id, subfolder: notebook.familyFolderName, iCloudNames: iCloudNames)
         lastExport = result
         if let data = try? JSONEncoder().encode(result) {
             defaults.set(data, forKey: Self.lastExportKey)
         }
+    }
+
+    /// When the family folder belongs to an earlier notebook: keep those files untouched and copy this notebook into
+    /// its own folder inside Kept, named for the month it started.
+    func keepBothFolders(now: Date = Date()) async {
+        let name = "Kept from " + now.formatted(.dateTime.month(.wide).year())
+        notebook.familyFolderName = name
+        iCloudNames = nil
+        guard persist() else {
+            notebook.familyFolderName = nil
+            saveError = Copy.Errors.cannotSave
+            return
+        }
+        await exportNow()
     }
 }

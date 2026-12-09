@@ -15,7 +15,7 @@ import re
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-SKIP_PARTS = {".build", "Tests", ".git", "DerivedData", "build"}
+SKIP_PARTS = {".build", ".git", "DerivedData"}
 
 IMPORT = r"^\s*(?:@\w+\s+)*import\s+(?:\w+\s+)?"
 
@@ -72,41 +72,39 @@ def violations_in_plist(data):
 
 
 def violations_in_package(text):
-    if re.search(r"\.package\s*\(\s*url\s*:", text):
-        return [("remote package", "no remote Swift packages")]
-    return []
+    found = []
+    if re.search(r"\.package\s*\(\s*(url|id)\s*:", text):
+        found.append(("remote package", "no remote or registry Swift packages"))
+    if re.search(r"\.binaryTarget\s*\(", text):
+        found.append(("binary target", "no prebuilt binaries"))
+    return found
+
+
+REMOTE_PROJECT_KEYS = re.compile(r"(?<![\w-])(url|github|from|exactVersion|minorVersion|majorVersion|minVersion|"
+                                 r"maxVersion|branch|revision|include)\s*:", re.I)
 
 
 def violations_in_project(text):
-    """Every XcodeGen package must be a local path: no url, github or other remote source."""
+    """project.yml may not name a remote package or include another file, in any YAML form (block, inline,
+    any indent). Its packages must be local paths. These keys have no other use in this project file."""
     found = []
-    in_packages = False
-    entry = None
-    entries = {}
-    for line in text.splitlines():
-        if re.match(r"^packages\s*:", line):
-            in_packages = True
-            continue
-        if in_packages and re.match(r"^\S", line):
-            in_packages = False
-        if not in_packages:
-            continue
-        m = re.match(r"^  (\S[^:]*):\s*$", line)
-        if m:
-            entry = m.group(1)
-            entries[entry] = []
-        elif entry and line.strip():
-            entries[entry].append(line.strip())
-    for name, body in entries.items():
-        keys = {b.split(":", 1)[0].strip() for b in body}
-        if "path" not in keys or keys & {"url", "github", "from", "exactVersion", "branch", "revision"}:
-            found.append(("remote package", f"project.yml package {name} must be a local path"))
+    for number, line in enumerate(text.splitlines(), 1):
+        code = line.split("#", 1)[0]
+        match = REMOTE_PROJECT_KEYS.search(code)
+        if match:
+            found.append(("remote package", f"project.yml line {number}: '{match.group(1)}:' is not allowed"))
     return found
+
+
+def is_package_test(parts):
+    """Only a Swift package's own Tests folder is skipped: Packages/<name>/Tests/..."""
+    return len(parts) > 2 and parts[0] == "Packages" and parts[2] == "Tests"
 
 
 def swift_files():
     for path in sorted(ROOT.rglob("*.swift")):
-        if SKIP_PARTS.isdisjoint(path.relative_to(ROOT).parts):
+        parts = path.relative_to(ROOT).parts
+        if SKIP_PARTS.isdisjoint(parts) and not is_package_test(parts):
             yield path
 
 
@@ -178,13 +176,29 @@ def self_test():
         failures.append("remote package not caught")
     if not violations_in_plist({"NSAppTransportSecurity": {"NSAllowsArbitraryLoads": True}}):
         failures.append("App Transport Security exception not caught")
+    if not violations_in_package('.package(id: "scope.name", from: "1.0.0")'):
+        failures.append("registry package not caught")
+    if not violations_in_package('.binaryTarget(name: "X", url: "u", checksum: "c")'):
+        failures.append("binary target not caught")
     local = "packages:\n  KeptCore:\n    path: Packages/KeptCore\ntargets:\n  Kept:\n    type: application\n"
     if violations_in_project(local):
         failures.append("false alarm on a local XcodeGen package")
-    for remote in ("packages:\n  Lib:\n    url: https://github.com/x/y\n    from: 1.0.0\n",
-                   "packages:\n  Lib:\n    github: x/y\n    from: 1.0.0\n"):
+    if violations_in_project((ROOT / "project.yml").read_text(encoding="utf-8")):
+        failures.append("false alarm on this repo's project.yml")
+    remote_samples = [
+        "packages:\n  Lib:\n    url: https://github.com/x/y\n",
+        "packages:\n  Lib:\n    github: x/y\n",
+        "packages:\n  Lib: {url: https://github.com/x/y, from: 1.0.0}\n",
+        "packages:\n    Lib:\n        url: https://github.com/x/y\n",
+        "packages:\n  Lib: # remote\n    url: https://github.com/x/y\n",
+        "\"packages\":\n  Lib:\n    github: x/y\n",
+        "include:\n  - other.yml\n",
+    ]
+    for remote in remote_samples:
         if not violations_in_project(remote):
-            failures.append(f"remote XcodeGen package not caught: {remote.splitlines()[2]}")
+            failures.append(f"remote XcodeGen form not caught: {remote!r}")
+    if is_package_test(("App", "Tests", "X.swift")) or not is_package_test(("Packages", "KeptCore", "Tests", "X.swift")):
+        failures.append("test-folder skip is wrong")
     for f in failures:
         print(f"::error::self-test: {f}")
     if failures:

@@ -87,23 +87,28 @@ struct NoteDetailView: View {
                             WordButton(title: Copy.Notes.edit) { editing = true }
                             WordButton(title: Copy.Notes.delete) { confirmDelete = true }
                         }
+                        if let error = store.saveError {
+                            Text(error).font(Theme.label).foregroundStyle(Theme.accent)
+                        }
                     } else {
                         UnlockButton()
                     }
                 }
                 .padding(Theme.pad)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .sheet(isPresented: $editing) {
-                    WriteView(kind: note.kind, editing: note)
-                }
             }
         }
         .background(Theme.ground.ignoresSafeArea())
-        .confirmationDialog(Copy.Notes.deleteConfirm, isPresented: $confirmDelete, titleVisibility: .visible) {
-            Button(Copy.Notes.delete, role: .destructive) {
-                store.delete(noteID)
-                dismiss()
+        .sheet(isPresented: $editing) {
+            if let note {
+                WriteView(kind: note.kind, editing: note)
             }
         }
+        .confirmationDialog(Copy.Notes.deleteConfirm, isPresented: $confirmDelete, titleVisibility: .visible) {
+            Button(Copy.Notes.delete, role: .destructive) {
+                if store.delete(noteID) { dismiss() }
+            }
+        }
+        .onAppear { store.clearSaveError() }
     }
 }

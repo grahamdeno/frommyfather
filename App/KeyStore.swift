@@ -14,20 +14,24 @@ import Security
 ///   notebook arrives before iCloud Keychain does).
 /// - Accessible when unlocked: the key is only used in the foreground. This class also syncs.
 ///
-/// Never change `service` or `account`: every sealed note would be orphaned.
+/// - One key per notebook: the Keychain entry is named by the notebook's ID, so two notebooks on one Apple Account
+///   (two phones that each started fresh) can never collide (review 2, R2-4).
+///
+/// Never change `service` or the account format: every sealed note would be orphaned.
 enum KeyStore {
     private static let service = "com.grahamdeno.kept.private-notes"
-    private static let account = "sealing-key-v1"
+
+    private static func account(for notebookID: UUID) -> String { "sealing-key-v1-\(notebookID.uuidString)" }
 
     enum Failure: Error {
         case keychain(OSStatus)
     }
 
-    static func load() throws -> Data? {
+    static func load(notebookID: UUID) throws -> Data? {
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
-            kSecAttrAccount as String: account,
+            kSecAttrAccount as String: account(for: notebookID),
             kSecAttrSynchronizable as String: kSecAttrSynchronizableAny,
             kSecReturnData as String: true,
             kSecMatchLimit as String: kSecMatchLimitOne
@@ -40,17 +44,17 @@ enum KeyStore {
     }
 
     /// Stores a new key. If one already exists (made on another device and just synced), returns that one instead.
-    static func create(_ fresh: Data) throws -> Data {
+    static func create(_ fresh: Data, notebookID: UUID) throws -> Data {
         let add: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
-            kSecAttrAccount as String: account,
+            kSecAttrAccount as String: account(for: notebookID),
             kSecAttrSynchronizable as String: kCFBooleanTrue as Any,
             kSecAttrAccessible as String: kSecAttrAccessibleWhenUnlocked,
             kSecValueData as String: fresh
         ]
         let status = SecItemAdd(add as CFDictionary, nil)
-        if status == errSecDuplicateItem, let existing = try load() { return existing }
+        if status == errSecDuplicateItem, let existing = try load(notebookID: notebookID) { return existing }
         guard status == errSecSuccess else { throw Failure.keychain(status) }
         return fresh
     }

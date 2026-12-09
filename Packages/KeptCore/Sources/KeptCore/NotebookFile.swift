@@ -8,8 +8,8 @@ public enum NotebookFileError: Error, Equatable {
 /// Reads and writes the notebook as one JSON file. Writes are atomic so a crash mid-save never leaves half a file.
 public enum NotebookFile {
     public static func encode(_ notebook: Notebook) throws -> Data {
-        // Backstop: a private note is never written with readable text.
-        if notebook.notes.contains(where: { $0.audience == .private && !$0.parts.isEmpty }) {
+        // Backstop: a private note is never written with readable text, and never without its sealed text.
+        if notebook.notes.contains(where: { $0.audience == .private && (!$0.parts.isEmpty || $0.sealed == nil) }) {
             throw NotebookFileError.unsealedPrivateNote
         }
         let encoder = JSONEncoder()
@@ -18,14 +18,16 @@ public enum NotebookFile {
         return try encoder.encode(notebook)
     }
 
+    private struct VersionOnly: Decodable { var schemaVersion: Int }
+
     public static func decode(_ data: Data) throws -> Notebook {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
-        let notebook = try decoder.decode(Notebook.self, from: data)
-        if notebook.schemaVersion > Notebook.currentSchemaVersion {
-            throw NotebookFileError.newerSchema(notebook.schemaVersion)
+        // Check the version first, so a newer file that this version can't parse is never mistaken for a damaged one.
+        if let version = try? decoder.decode(VersionOnly.self, from: data), version.schemaVersion > Notebook.currentSchemaVersion {
+            throw NotebookFileError.newerSchema(version.schemaVersion)
         }
-        return notebook
+        return try decoder.decode(Notebook.self, from: data)
     }
 
     public static func load(from url: URL) throws -> Notebook {
@@ -33,14 +35,22 @@ public enum NotebookFile {
         return try decode(Data(contentsOf: url))
     }
 
-    /// The previous good copy, kept beside the notebook.
+    /// The second copy, kept beside the notebook ("notebook.previous.json").
     public static func previousURL(for url: URL) -> URL {
-        url.deletingPathExtension().appendingPathExtension("previous.json")
+        let stem = url.deletingPathExtension().lastPathComponent
+        return url.deletingLastPathComponent().appendingPathComponent(stem + ".previous.json")
     }
 
-    /// Loads the notebook; if it can't be read (but is not from a newer version), loads the previous copy instead.
-    /// Returns whether the previous copy was used.
-    public static func loadWithFallback(from url: URL) throws -> (notebook: Notebook, recovered: Bool) {
+    /// Where an unreadable notebook file is moved, so it is never overwritten ("notebook.damaged-<seconds>.json").
+    public static func damagedURL(for url: URL, at date: Date) -> URL {
+        let stem = url.deletingPathExtension().lastPathComponent
+        let stamp = Int(date.timeIntervalSince1970)
+        return url.deletingLastPathComponent().appendingPathComponent("\(stem).damaged-\(stamp).json")
+    }
+
+    /// Loads the notebook. If it can't be read (and is not from a newer version), the unreadable file is moved
+    /// aside, never deleted, and the second copy is loaded instead. Returns whether the second copy was used.
+    public static func loadWithFallback(from url: URL, now: Date = Date()) throws -> (notebook: Notebook, recovered: Bool) {
         do {
             return (try load(from: url), false)
         } catch let error as NotebookFileError {
@@ -48,18 +58,20 @@ public enum NotebookFile {
         } catch {
             let previous = previousURL(for: url)
             guard FileManager.default.fileExists(atPath: previous.path) else { throw error }
-            return (try decode(Data(contentsOf: previous)), true)
+            let recovered = try decode(Data(contentsOf: previous))
+            try FileManager.default.moveItem(at: url, to: damagedURL(for: url, at: now))
+            return (recovered, true)
         }
     }
 
-    /// Writes atomically, after keeping the current file as the previous copy (only if it still reads).
+    /// Writes the notebook twice, atomically: the second copy first, then the main file. Both always hold the
+    /// latest notebook, so a deleted note or a note made private leaves both at once, and a later fault in either
+    /// file still leaves a good copy.
     public static func save(_ notebook: Notebook, to url: URL) throws {
         let fm = FileManager.default
         try fm.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         let data = try encode(notebook)
-        if let current = try? Data(contentsOf: url), (try? decode(current)) != nil {
-            try current.write(to: previousURL(for: url), options: [.atomic])
-        }
+        try data.write(to: previousURL(for: url), options: [.atomic])
         try data.write(to: url, options: [.atomic])
     }
 }

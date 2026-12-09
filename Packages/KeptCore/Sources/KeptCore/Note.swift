@@ -93,19 +93,24 @@ public struct Notebook: Codable, Equatable, Sendable {
     public var notes: [Note]
     public var familyName: String?
     public var keyFingerprint: String?
+    /// A subfolder of the family folder, used when the top folder belongs to an earlier notebook and the person
+    /// chose to keep both. Nil means the top of the Kept folder.
+    public var familyFolderName: String?
 
     public init(
         schemaVersion: Int = Notebook.currentSchemaVersion,
         notebookID: UUID? = nil,
         notes: [Note] = [],
         familyName: String? = nil,
-        keyFingerprint: String? = nil
+        keyFingerprint: String? = nil,
+        familyFolderName: String? = nil
     ) {
         self.schemaVersion = schemaVersion
         self.notebookID = notebookID
         self.notes = notes
         self.familyName = familyName
         self.keyFingerprint = keyFingerprint
+        self.familyFolderName = familyFolderName
     }
 
     public var hasSealedNotes: Bool { notes.contains { $0.audience == .private } }

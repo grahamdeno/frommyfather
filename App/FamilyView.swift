@@ -11,6 +11,7 @@ struct FamilyView: View {
         let when = Dates.whenCopied(last.date)
         switch last.problem {
         case .otherNotebook: return Copy.Family.otherNotebook
+        case .checking: return Copy.Family.checking
         case .writeFailed: return Copy.Family.failed(when)
         case nil: break
         }
@@ -41,6 +42,20 @@ struct FamilyView: View {
                         }
                     }
                     .disabled(copying)
+                    if store.lastExport?.problem == .otherNotebook {
+                        WordButton(title: Copy.Family.keepBoth, prominent: true) {
+                            copying = true
+                            Task {
+                                await store.keepBothFolders()
+                                copying = false
+                            }
+                        }
+                        .disabled(copying)
+                        Text(Copy.Family.keepBothHint).font(Theme.label).foregroundStyle(Theme.muted)
+                    }
+                    if let folder = store.notebook.familyFolderName {
+                        Text(Copy.Family.folderName(folder)).font(Theme.label).foregroundStyle(Theme.muted)
+                    }
                 }
                 FamilySection(heading: Copy.Family.whereHeading) {
                     Text(store.lastExport?.place == .onThisPhone ? Copy.Family.whereBodyLocal : Copy.Family.whereBody)

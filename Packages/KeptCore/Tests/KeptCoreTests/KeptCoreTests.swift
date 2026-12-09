@@ -206,30 +206,79 @@ final class KeptCoreTests: XCTestCase {
         }
     }
 
-    func testSaveKeepsPreviousCopyAndFallbackRecovers() throws {
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).appendingPathComponent("notebook.json")
-        let first = Notebook(notes: [note("first", date(2026, 12, 8))])
-        let second = Notebook(notes: [note("first", date(2026, 12, 8)), note("second", date(2026, 12, 9))])
-        try NotebookFile.save(first, to: url)
-        try NotebookFile.save(second, to: url)
-        XCTAssertEqual(try NotebookFile.load(from: NotebookFile.previousURL(for: url)), first)
+    func testSaveKeepsASecondCopyAndFallbackRecoversAndKeepsTheDamagedFile() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let url = folder.appendingPathComponent("notebook.json")
+        let nb = Notebook(notes: [note("first", date(2026, 12, 8))])
+        try NotebookFile.save(nb, to: url)
+        XCTAssertEqual(NotebookFile.previousURL(for: url).lastPathComponent, "notebook.previous.json")
+        XCTAssertEqual(try NotebookFile.load(from: NotebookFile.previousURL(for: url)), nb)
         try Data("damaged".utf8).write(to: url)
-        let loaded = try NotebookFile.loadWithFallback(from: url)
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let loaded = try NotebookFile.loadWithFallback(from: url, now: now)
         XCTAssertTrue(loaded.recovered)
-        XCTAssertEqual(loaded.notebook, first)
+        XCTAssertEqual(loaded.notebook, nb)
+        let damaged = NotebookFile.damagedURL(for: url, at: now)
+        XCTAssertEqual(try Data(contentsOf: damaged), Data("damaged".utf8))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: url.path))
     }
 
-    func testDamagedFileDoesNotReplaceThePreviousCopy() throws {
+    func testDeletedNoteLeavesBothCopies() throws {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).appendingPathComponent("notebook.json")
-        let good = Notebook(notes: [note("good", date(2026, 12, 8))])
-        try NotebookFile.save(good, to: url)
-        try NotebookFile.save(good, to: url)
-        try Data("damaged".utf8).write(to: url)
-        try NotebookFile.save(Notebook(notes: [note("new", date(2026, 12, 9))]), to: url)
-        XCTAssertEqual(try NotebookFile.load(from: NotebookFile.previousURL(for: url)), good)
+        try NotebookFile.save(Notebook(notes: [note("gone soon", date(2026, 12, 8))]), to: url)
+        try NotebookFile.save(Notebook(), to: url)
+        XCTAssertFalse(String(decoding: try Data(contentsOf: NotebookFile.previousURL(for: url)), as: UTF8.self).contains("gone soon"))
     }
 
-    func testNewerSchemaIsNotReplacedByThePreviousCopy() throws {
+    func testNewerSchemaThatCannotParseIsStillReportedAsNewer() {
+        let data = Data(#"{"schemaVersion": 7, "notes": "a different shape"}"#.utf8)
+        XCTAssertThrowsError(try NotebookFile.decode(data)) { error in
+            XCTAssertEqual(error as? NotebookFileError, .newerSchema(7))
+        }
+    }
+
+    func testPrivateNoteWithoutSealedTextIsNeverWritten() {
+        var empty = note("", date(2026, 12, 9), audience: .private)
+        empty.parts = []
+        XCTAssertThrowsError(try NotebookFile.encode(Notebook(notes: [empty])))
+    }
+
+    // MARK: Folder ownership
+
+    func testFolderOwnership() {
+        let me = UUID(), other = UUID()
+        XCTAssertEqual(FolderOwnership.decide(me: me, markerOwner: me, names: nil), .write)
+        XCTAssertEqual(FolderOwnership.decide(me: me, markerOwner: other, names: []), .otherNotebook)
+        XCTAssertEqual(FolderOwnership.decide(me: me, markerOwner: nil, names: nil), .checking)
+        XCTAssertEqual(FolderOwnership.decide(me: me, markerOwner: nil, names: []), .write)
+        XCTAssertEqual(FolderOwnership.decide(me: me, markerOwner: nil, names: ["Read this first.txt"]), .write)
+        XCTAssertEqual(FolderOwnership.decide(me: me, markerOwner: nil, names: ["Kept 2026.txt"]), .otherNotebook)
+        XCTAssertEqual(FolderOwnership.decide(me: me, markerOwner: nil, names: [".Kept 2026.txt.icloud"]), .otherNotebook)
+        XCTAssertEqual(FolderOwnership.decide(me: me, markerOwner: nil, names: [".kept-notebook"]), .checking)
+        XCTAssertEqual(FolderOwnership.decide(me: me, markerOwner: nil, names: ["..kept-notebook.icloud"]), .checking)
+    }
+
+    func testYearFileNames() {
+        XCTAssertTrue(FolderOwnership.isYearFile("Kept 2026.txt"))
+        XCTAssertTrue(FolderOwnership.isYearFile(".Kept 2026.txt.icloud"))
+        XCTAssertFalse(FolderOwnership.isYearFile("Read this first.txt"))
+        XCTAssertFalse(FolderOwnership.isYearFile("Kept 2026 notes.txt"))
+        XCTAssertFalse(FolderOwnership.isYearFile("my Kept 2026.txt"))
+    }
+
+    // MARK: Key rule
+
+    func testKeyRule() {
+        XCTAssertEqual(KeyRule.decide(storedFingerprint: nil, hasSealedNotes: false, loadedFingerprint: nil), .create)
+        XCTAssertEqual(KeyRule.decide(storedFingerprint: "a", hasSealedNotes: false, loadedFingerprint: nil), .create)
+        XCTAssertEqual(KeyRule.decide(storedFingerprint: "a", hasSealedNotes: true, loadedFingerprint: nil), .waitingForKeychain)
+        XCTAssertEqual(KeyRule.decide(storedFingerprint: "a", hasSealedNotes: true, loadedFingerprint: "a"), .use(adopt: false))
+        XCTAssertEqual(KeyRule.decide(storedFingerprint: "a", hasSealedNotes: true, loadedFingerprint: "b"), .mismatch)
+        XCTAssertEqual(KeyRule.decide(storedFingerprint: "a", hasSealedNotes: false, loadedFingerprint: "b"), .use(adopt: true))
+        XCTAssertEqual(KeyRule.decide(storedFingerprint: nil, hasSealedNotes: false, loadedFingerprint: "b"), .use(adopt: true))
+    }
+
+    func testNewerSchemaIsNotReplacedByTheSecondCopy() throws {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).appendingPathComponent("notebook.json")
         try NotebookFile.save(Notebook(), to: url)
         try NotebookFile.encode(Notebook(schemaVersion: 99)).write(to: url)

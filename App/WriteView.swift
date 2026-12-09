@@ -89,7 +89,12 @@ struct WriteView: View {
         guard !prepared else { return }
         prepared = true
         store.clearSaveError()
-        if let editing, let existing = store.parts(of: editing) {
+        if let editing {
+            // A private note that can't be opened (locked, or its key missing) is never edited blank.
+            guard let existing = store.parts(of: editing) else {
+                dismiss()
+                return
+            }
             parts = existing
             audience = editing.audience
         } else {

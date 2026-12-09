@@ -7,17 +7,14 @@ import KeptCore
 /// If iCloud Drive is off, the copy goes to the app's own folder on the phone (Files: On My iPhone > Kept) and the
 /// For your family page says so plainly.
 ///
-/// Safety rules:
-/// - A hidden marker file names the notebook that owns the folder. Kept never writes into, or removes files from, a
-///   folder owned by another notebook (for example after a reinstall or on a new phone without a restore), so an
-///   earlier family copy can't be erased by a fresh start.
-/// - Only Kept's own year files ("Kept 2026.txt") are ever removed, and only when this notebook no longer has a
-///   For them note for that year.
-/// - After a successful copy to iCloud Drive, the older copy on the phone is cleared, so text later made Private
-///   doesn't linger there.
+/// Safety rules (decided in KeptCore's `FolderOwnership`, which is tested):
+/// - A hidden marker names the notebook that owns the folder. Kept never writes into, or removes files from, a
+///   folder owned by another notebook, so an earlier family copy can't be erased by a fresh start.
+/// - An unmarked iCloud folder is claimed only after iCloud has listed its contents this launch.
+/// - Only Kept's own year files are ever removed, and only when this notebook has no For them note for that year.
+/// - After a successful copy to iCloud Drive, this notebook's older copy on the phone is cleared.
 enum FamilyFolder {
     static let containerID = "iCloud.com.grahamdeno.kept"
-    static let markerName = ".kept-notebook"
 
     enum Place: String, Codable {
         case iCloudDrive
@@ -26,6 +23,7 @@ enum FamilyFolder {
 
     enum Problem: String, Codable {
         case otherNotebook
+        case checking
         case writeFailed
     }
 
@@ -37,47 +35,55 @@ enum FamilyFolder {
         var error: String?
     }
 
-    /// "Kept 2026.txt" and the like: the only files the copy may remove.
-    static func isYearFile(_ name: String) -> Bool {
-        name.range(of: #"^Kept \d{4}\.txt$"#, options: .regularExpression) != nil
-    }
-
-    static var localFolder: URL {
+    static var localRoot: URL {
         FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
     }
 
+    static func folder(in root: URL, subfolder: String?) -> URL {
+        guard let subfolder, !subfolder.isEmpty else { return root }
+        return root.appendingPathComponent(subfolder, isDirectory: true)
+    }
+
     /// Writes every file. Call off the main thread (through `FamilyCopier`): the iCloud lookup can block.
-    static func write(_ files: [String: String], notebookID: UUID) -> Result {
+    /// - Parameter iCloudNames: names iCloud listed in the target folder this launch, or nil if it has not listed it.
+    static func write(_ files: [String: String], notebookID: UUID, subfolder: String?, iCloudNames: Set<String>?) -> Result {
         let fm = FileManager.default
         if let ubiquity = fm.url(forUbiquityContainerIdentifier: containerID) {
-            let folder = ubiquity.appendingPathComponent("Documents", isDirectory: true)
-            let result = write(files, notebookID: notebookID, to: folder, place: .iCloudDrive, coordinated: true)
+            let root = ubiquity.appendingPathComponent("Documents", isDirectory: true)
+            let target = folder(in: root, subfolder: subfolder)
+            let result = write(files, notebookID: notebookID, to: target, place: .iCloudDrive, iCloudNames: iCloudNames)
             if result.problem == nil {
-                clearLocalCopy(notebookID: notebookID)
+                clearLocalCopy(notebookID: notebookID, subfolder: subfolder)
             }
             return result
         }
-        return write(files, notebookID: notebookID, to: localFolder, place: .onThisPhone, coordinated: false)
+        let target = folder(in: localRoot, subfolder: subfolder)
+        return write(files, notebookID: notebookID, to: target, place: .onThisPhone, iCloudNames: nil)
     }
 
-    static func write(_ files: [String: String], notebookID: UUID, to folder: URL, place: Place, coordinated: Bool) -> Result {
+    private static func write(_ files: [String: String], notebookID: UUID, to folder: URL, place: Place, iCloudNames: Set<String>?) -> Result {
         let fm = FileManager.default
+        let coordinated = place == .iCloudDrive
         do {
             try fm.createDirectory(at: folder, withIntermediateDirectories: true)
-            switch owner(of: folder) {
-            case .some(let id) where id != notebookID:
+            let local = Set((try? fm.contentsOfDirectory(atPath: folder.path)) ?? [])
+            // On the phone the local listing is complete. In iCloud Drive it is complete only with iCloud's listing.
+            let names: Set<String>? = place == .onThisPhone ? local : iCloudNames.map { $0.union(local) }
+            let markerURL = folder.appendingPathComponent(FolderOwnership.markerName)
+            switch FolderOwnership.decide(me: notebookID, markerOwner: owner(of: folder), names: names) {
+            case .otherNotebook:
                 return Result(date: Date(), place: place, fileCount: 0, problem: .otherNotebook, error: nil)
-            case .none where hasYearFiles(folder):
-                // Year files with no marker were left by another notebook.
-                return Result(date: Date(), place: place, fileCount: 0, problem: .otherNotebook, error: nil)
-            default:
+            case .checking:
+                if coordinated { try? fm.startDownloadingUbiquitousItem(at: markerURL) }
+                return Result(date: Date(), place: place, fileCount: 0, problem: .checking, error: nil)
+            case .write:
                 break
             }
-            try put(Data(notebookID.uuidString.utf8), at: folder.appendingPathComponent(markerName), coordinated: coordinated)
+            try put(Data(notebookID.uuidString.utf8), at: markerURL, coordinated: coordinated)
             for (name, contents) in files {
                 try put(Data(contents.utf8), at: folder.appendingPathComponent(name), coordinated: coordinated)
             }
-            for name in (try? fm.contentsOfDirectory(atPath: folder.path)) ?? [] where isYearFile(name) && files[name] == nil {
+            for name in local where FolderOwnership.isYearFile(name) && files[FolderOwnership.realName(name)] == nil {
                 try remove(folder.appendingPathComponent(name), coordinated: coordinated)
             }
             return Result(date: Date(), place: place, fileCount: files.count, problem: nil, error: nil)
@@ -87,24 +93,21 @@ enum FamilyFolder {
     }
 
     static func owner(of folder: URL) -> UUID? {
-        guard let data = try? Data(contentsOf: folder.appendingPathComponent(markerName)),
+        guard let data = try? Data(contentsOf: folder.appendingPathComponent(FolderOwnership.markerName)),
               let text = String(data: data, encoding: .utf8) else { return nil }
         return UUID(uuidString: text.trimmingCharacters(in: .whitespacesAndNewlines))
     }
 
-    static func hasYearFiles(_ folder: URL) -> Bool {
-        ((try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []).contains(where: isYearFile)
-    }
-
-    /// Removes this notebook's year files and marker from the phone-only folder. Leaves anything else alone.
-    static func clearLocalCopy(notebookID: UUID) {
-        let folder = localFolder
-        guard owner(of: folder) == notebookID else { return }
+    /// Removes this notebook's year files, readme and marker from the phone-only folder. Leaves anything else alone.
+    static func clearLocalCopy(notebookID: UUID, subfolder: String?) {
+        let target = folder(in: localRoot, subfolder: subfolder)
+        guard owner(of: target) == notebookID else { return }
         let fm = FileManager.default
-        for name in (try? fm.contentsOfDirectory(atPath: folder.path)) ?? [] where isYearFile(name) || name == FamilyExport.readmeFileName {
-            try? fm.removeItem(at: folder.appendingPathComponent(name))
+        for name in (try? fm.contentsOfDirectory(atPath: target.path)) ?? []
+        where FolderOwnership.isYearFile(name) || name == FamilyExport.readmeFileName {
+            try? fm.removeItem(at: target.appendingPathComponent(name))
         }
-        try? fm.removeItem(at: folder.appendingPathComponent(markerName))
+        try? fm.removeItem(at: target.appendingPathComponent(FolderOwnership.markerName))
     }
 
     private static func put(_ data: Data, at url: URL, coordinated: Bool) throws {
@@ -117,7 +120,8 @@ enum FamilyFolder {
         NSFileCoordinator().coordinate(writingItemAt: url, options: .forReplacing, error: &coordinationError) { target in
             do { try data.write(to: target, options: [.atomic]) } catch { writeError = error }
         }
-        if let error = coordinationError ?? writeError { throw error }
+        if let coordinationError { throw coordinationError }
+        if let writeError { throw writeError }
     }
 
     private static func remove(_ url: URL, coordinated: Bool) throws {
@@ -130,13 +134,79 @@ enum FamilyFolder {
         NSFileCoordinator().coordinate(writingItemAt: url, options: .forDeleting, error: &coordinationError) { target in
             do { try FileManager.default.removeItem(at: target) } catch { removeError = error }
         }
-        if let error = coordinationError ?? removeError { throw error }
+        if let coordinationError { throw coordinationError }
+        if let removeError { throw removeError }
     }
 }
 
-/// Runs family copies one at a time, in the order they were asked for, off the main thread.
+/// Runs family copies off the main thread.
 actor FamilyCopier {
-    func write(_ files: [String: String], notebookID: UUID) -> FamilyFolder.Result {
-        FamilyFolder.write(files, notebookID: notebookID)
+    func write(_ files: [String: String], notebookID: UUID, subfolder: String?, iCloudNames: Set<String>?) -> FamilyFolder.Result {
+        FamilyFolder.write(files, notebookID: notebookID, subfolder: subfolder, iCloudNames: iCloudNames)
+    }
+}
+
+/// Asks iCloud for the names of the files in the family folder, including ones not yet downloaded to this phone.
+/// Returns nil if iCloud Drive is off or the listing doesn't arrive in time.
+@MainActor
+enum ICloudListing {
+    static func names(in subfolder: String?, timeout: Duration = .seconds(20)) async -> Set<String>? {
+        guard FileManager.default.ubiquityIdentityToken != nil else { return nil }
+        let query = NSMetadataQuery()
+        query.searchScopes = [NSMetadataQueryUbiquitousDocumentsScope]
+        query.predicate = NSPredicate(format: "%K LIKE '*'", NSMetadataItemFSNameKey)
+
+        let gathered: Bool = await withCheckedContinuation { continuation in
+            let gate = OnceGate(continuation)
+            let observer = NotificationCenter.default.addObserver(
+                forName: .NSMetadataQueryDidFinishGathering, object: query, queue: .main
+            ) { _ in
+                gate.finish(true)
+            }
+            gate.onFinish = { NotificationCenter.default.removeObserver(observer) }
+            guard query.start() else {
+                gate.finish(false)
+                return
+            }
+            Task { @MainActor in
+                try? await Task.sleep(for: timeout)
+                gate.finish(false)
+            }
+        }
+        query.disableUpdates()
+        defer { query.stop() }
+        guard gathered else { return nil }
+
+        let expectedParent = (subfolder?.isEmpty == false) ? subfolder! : "Documents"
+        var names = Set<String>()
+        for case let item as NSMetadataItem in query.results {
+            guard let url = item.value(forAttribute: NSMetadataItemURLKey) as? URL,
+                  url.deletingLastPathComponent().lastPathComponent == expectedParent,
+                  let name = item.value(forAttribute: NSMetadataItemFSNameKey) as? String else { continue }
+            names.insert(name)
+        }
+        return names
+    }
+}
+
+/// Resumes a continuation exactly once, whichever of the notification or the timeout comes first.
+private final class OnceGate: @unchecked Sendable {
+    private let lock = NSLock()
+    private var continuation: CheckedContinuation<Bool, Never>?
+    var onFinish: (() -> Void)?
+
+    init(_ continuation: CheckedContinuation<Bool, Never>) {
+        self.continuation = continuation
+    }
+
+    func finish(_ value: Bool) {
+        lock.lock()
+        let pending = continuation
+        continuation = nil
+        let cleanup = onFinish
+        onFinish = nil
+        lock.unlock()
+        cleanup?()
+        pending?.resume(returning: value)
     }
 }

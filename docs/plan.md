@@ -89,6 +89,7 @@ The full deck is `App/Copy.swift`. Key strings:
 
 | Date | Decision | Why |
 |---|---|---|
+| 9 Dec 2026 | Private-note key stored per notebook in the Keychain; "Keep both" copies a new notebook into its own folder when the family folder belongs to an earlier one (`familyFolderName`) | Fable review 2: two notebooks on one Apple Account can't collide; a reinstall is never stuck |
 | 9 Dec 2026 | Stored format adds `notebookID`, `keyFingerprint` and each note's `timeZoneID`, before any note exists | Fable review 1: protects the family copy after a reinstall, prevents a second key, keeps the writer's own dates |
 | 9 Dec 2026 | Only For them notes come back on their own; a private note can come back after unlocking | Private text never shows unasked |
 | 9 Dec 2026 | Private notes can't be selected or copied; For them notes can | Universal Clipboard would carry private text to other devices |
