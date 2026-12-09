@@ -1,4 +1,4 @@
-# Kept
+# From My Father
 
 ## Playbook
 
@@ -7,9 +7,9 @@ process.md (stages, gates, the three go-aheads), roles.md, rules.md, items.md, a
 in. If the playbook isn't attached to this session, attach it (add_repo grahamdeno/playbook); don't work from memory.
 The running plan is docs/roadmap.md. The Sonnet log is docs/sonnet-log.md.
 
-**Claude project:** "App | Kept". **Standing chats:** Kept Product (Opus), Kept Build (Sonnet), Kept Review
-(Fable), Kept Grok. Every reply ends with a Next line: stay, switch model, or switch chat with the prompt. Never ask
-Graham to create a chat for a single check or step; re-checks go back to Kept Review.
+**Claude project:** "App | From My Father". **Standing chats:** From My Father Product (Opus), From My Father Build (Sonnet), From My Father Review
+(Fable), From My Father Grok. Every reply ends with a Next line: stay, switch model, or switch chat with the prompt. Never ask
+Graham to create a chat for a single check or step; re-checks go back to From My Father Review.
 
 ## Uploads and deploys in this repo
 
@@ -17,12 +17,12 @@ Anything below uploads a build or changes something live. Check this list before
 
 | Trigger | What it does | Go-ahead needed |
 |---|---|---|
-| Running `.github/workflows/testflight.yml` (manual run only, `workflow_dispatch`, with input `expected_sha`) | Stops unless the commit is the one named in Graham's test build go, then runs the privacy guard, generates the project, archives the iPhone app, signs it with the saved Apple Development certificate (secret `BUILD_CERT_P12`; fails rather than create a new one) and uploads it to TestFlight for bundle `com.grahamdeno.kept`. Does not submit for review | Test build only |
+| Running `.github/workflows/testflight.yml` (manual run only, `workflow_dispatch`, with input `expected_sha`) | Stops unless the commit is the one named in Graham's test build go, then runs the privacy guard, generates the project, archives the iPhone app, signs it with the saved Apple Development certificate (secret `BUILD_CERT_P12`; fails rather than create a new one) and uploads it to TestFlight for bundle `com.grahamdeno.frommyfather`. Does not submit for review | Test build only |
 
 Everything not listed here uploads and deploys nothing. If you find a trigger that isn't listed, stop and add it.
 
 - `.github/workflows/ci.yml` runs on every pull request and every push to `main` (code changes only). It runs the
-  privacy guard, the KeptCore tests and a simulator build. It uploads nothing and writes nothing to App Store Connect.
+  privacy guard, the NotebookCore tests and a simulator build. It uploads nothing and writes nothing to App Store Connect.
 - There is no `testflight` branch trigger, no `release` branch, no site and no listing workflow yet. A merge to
   `main` uploads and deploys nothing.
 - Any change to a workflow, branch or path trigger updates this list in the same PR.
@@ -49,7 +49,7 @@ Everything not listed here uploads and deploys nothing. If you find a trigger th
 - **Secrets** are never printed or committed.
 - **Private notes never leave the app in readable form.** A private note's text is sealed with AES-GCM before it is
   stored; its key lives in the synced iCloud Keychain (`App/KeyStore.swift`). `FamilyExport` writes For them notes
-  only, and KeptCore tests prove a private note never reaches an exported file, even if its text were left unsealed.
+  only, and NotebookCore tests prove a private note never reaches an exported file, even if its text were left unsealed.
   Any change to `App/KeyStore.swift`, `App/NotebookStore.swift` (sealing), `Sealer`, `FamilyExport` or
   `NotebookFile` is always reviewed in full.
 - **On the device.** No account, no server, no analytics, no third-party SDKs, no AI. The only data that leaves the
@@ -71,14 +71,14 @@ Everything not listed here uploads and deploys nothing. If you find a trigger th
 
 ## Development
 
-- The Xcode project is generated: `brew install xcodegen && xcodegen generate`, then open `Kept.xcodeproj`. It is
+- The Xcode project is generated: `brew install xcodegen && xcodegen generate`, then open `FromMyFather.xcodeproj`. It is
   not committed.
-- Business rules live in `Packages/KeptCore` with tests: `swift test --package-path Packages/KeptCore`.
+- Business rules live in `Packages/NotebookCore` with tests: `swift test --package-path Packages/NotebookCore`.
 - Version: `MARKETING_VERSION` in `project.yml`. Build numbers come from the workflow run number.
 
 ## Sonnet review
 
 - Level: L0 (docs/sonnet-log.md; rules in playbook sonnet-trust.md).
 - Always reviewed in full here, besides the playbook's list: `App/KeyStore.swift`, `App/NotebookStore.swift`,
-  `App/FamilyFolder.swift`, `Packages/KeptCore/Sources/**`, `scripts/privacy_guard.py`, `App/Kept.entitlements`,
+  `App/FamilyFolder.swift`, `Packages/NotebookCore/Sources/**`, `scripts/privacy_guard.py`, `App/FromMyFather.entitlements`,
   `App/Info.plist`, `App/PrivacyInfo.xcprivacy`.

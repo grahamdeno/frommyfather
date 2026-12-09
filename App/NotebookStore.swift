@@ -1,5 +1,5 @@
 import Foundation
-import KeptCore
+import NotebookCore
 import LocalAuthentication
 import Observation
 
@@ -192,7 +192,7 @@ final class NotebookStore {
         return try NoteSealing.prepare(draft, with: sealerForWriting(&notebook))
     }
 
-    /// The sealer for saving a private note, following KeptCore's tested `KeyRule`: a new key only when no sealed
+    /// The sealer for saving a private note, following NotebookCore's tested `KeyRule`: a new key only when no sealed
     /// note exists; otherwise only the key that sealed them.
     private func sealerForWriting(_ notebook: inout Notebook) throws -> Sealer {
         guard let notebookID = notebook.notebookID else { throw KeyProblem.waitingForKeychain }
@@ -335,9 +335,9 @@ final class NotebookStore {
     }
 
     /// When the family folder belongs to an earlier notebook: keep those files untouched and copy this notebook into
-    /// its own folder inside Kept, named for the month it started.
+    /// its own folder inside the app's folder, named for the month it started.
     func keepBothFolders(now: Date = Date()) async {
-        let name = "Kept from " + now.formatted(.dateTime.month(.wide).year())
+        let name = "Notebook from " + now.formatted(.dateTime.month(.wide).year())
         notebook.familyFolderName = name
         iCloudNames = nil
         guard persist() else {

@@ -1,4 +1,4 @@
-# Kept design system (version 1, 9 Dec 2026)
+# From My Father design system (version 1, 9 Dec 2026)
 
 Paper and ink. The app should feel like a notebook, not a dashboard.
 

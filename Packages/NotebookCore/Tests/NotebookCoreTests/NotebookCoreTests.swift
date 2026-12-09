@@ -1,7 +1,7 @@
 import XCTest
-@testable import KeptCore
+@testable import NotebookCore
 
-final class KeptCoreTests: XCTestCase {
+final class NotebookCoreTests: XCTestCase {
     var calendar: Calendar!
 
     override func setUp() {
@@ -96,7 +96,7 @@ final class KeptCoreTests: XCTestCase {
         for (_, contents) in files {
             XCTAssertFalse(contents.contains("PRIVATE-MARKER"))
         }
-        XCTAssertTrue(files["Kept 2026.txt"]!.contains("for the family"))
+        XCTAssertTrue(files["Notes 2026.txt"]!.contains("for the family"))
     }
 
     func testOneFilePerYearOldestFirst() {
@@ -106,8 +106,8 @@ final class KeptCoreTests: XCTestCase {
             note("next year", date(2027, 1, 1))
         ]
         let files = FamilyExport.files(for: Notebook(notes: notes, familyName: "Graham"), fallbackTimeZone: calendar.timeZone)
-        XCTAssertEqual(Set(files.keys), ["Read this first.txt", "Kept 2026.txt", "Kept 2027.txt"])
-        let y2026 = files["Kept 2026.txt"]!
+        XCTAssertEqual(Set(files.keys), ["Read this first.txt", "Notes 2026.txt", "Notes 2027.txt"])
+        let y2026 = files["Notes 2026.txt"]!
         XCTAssertTrue(y2026.hasPrefix("Graham, notes kept in 2026"))
         XCTAssertLessThan(y2026.range(of: "first")!.lowerBound, y2026.range(of: "second")!.lowerBound)
     }
@@ -116,7 +116,7 @@ final class KeptCoreTests: XCTestCase {
         var evening = Note(createdAt: date(2026, 12, 8, 21), kind: .evening, audience: .forThem, parts: Prompts.blankParts(for: .evening))
         evening.parts[3].text = "Call Dad."
         let blank = note("   ", date(2026, 12, 8))
-        let text = FamilyExport.files(for: Notebook(notes: [evening, blank]), fallbackTimeZone: calendar.timeZone)["Kept 2026.txt"]!
+        let text = FamilyExport.files(for: Notebook(notes: [evening, blank]), fallbackTimeZone: calendar.timeZone)["Notes 2026.txt"]!
         XCTAssertTrue(text.contains("Evening\n\nTomorrow:\nCall Dad."))
         XCTAssertFalse(text.contains("Where did you go wrong today?"))
         XCTAssertEqual(text.components(separatedBy: "* * *").count - 1, 1)
@@ -173,9 +173,9 @@ final class KeptCoreTests: XCTestCase {
         var n = note("new year's eve", date(2026, 12, 31, 21))
         n.timeZoneID = "America/New_York"
         let files = FamilyExport.files(for: Notebook(notes: [n]), fallbackTimeZone: TimeZone(identifier: "UTC")!)
-        XCTAssertNotNil(files["Kept 2026.txt"])
-        XCTAssertNil(files["Kept 2027.txt"])
-        XCTAssertTrue(files["Kept 2026.txt"]!.contains("Thursday, December 31, 2026, 9:00 PM"))
+        XCTAssertNotNil(files["Notes 2026.txt"])
+        XCTAssertNil(files["Notes 2027.txt"])
+        XCTAssertTrue(files["Notes 2026.txt"]!.contains("Thursday, December 31, 2026, 9:00 PM"))
     }
 
     func testFingerprintIsStableAndKeySpecific() {
@@ -252,18 +252,18 @@ final class KeptCoreTests: XCTestCase {
         XCTAssertEqual(FolderOwnership.decide(me: me, markerOwner: nil, names: nil), .checking)
         XCTAssertEqual(FolderOwnership.decide(me: me, markerOwner: nil, names: []), .write)
         XCTAssertEqual(FolderOwnership.decide(me: me, markerOwner: nil, names: ["Read this first.txt"]), .write)
-        XCTAssertEqual(FolderOwnership.decide(me: me, markerOwner: nil, names: ["Kept 2026.txt"]), .otherNotebook)
-        XCTAssertEqual(FolderOwnership.decide(me: me, markerOwner: nil, names: [".Kept 2026.txt.icloud"]), .otherNotebook)
-        XCTAssertEqual(FolderOwnership.decide(me: me, markerOwner: nil, names: [".kept-notebook"]), .checking)
-        XCTAssertEqual(FolderOwnership.decide(me: me, markerOwner: nil, names: ["..kept-notebook.icloud"]), .checking)
+        XCTAssertEqual(FolderOwnership.decide(me: me, markerOwner: nil, names: ["Notes 2026.txt"]), .otherNotebook)
+        XCTAssertEqual(FolderOwnership.decide(me: me, markerOwner: nil, names: [".Notes 2026.txt.icloud"]), .otherNotebook)
+        XCTAssertEqual(FolderOwnership.decide(me: me, markerOwner: nil, names: [".frommyfather-notebook"]), .checking)
+        XCTAssertEqual(FolderOwnership.decide(me: me, markerOwner: nil, names: ["..frommyfather-notebook.icloud"]), .checking)
     }
 
     func testYearFileNames() {
-        XCTAssertTrue(FolderOwnership.isYearFile("Kept 2026.txt"))
-        XCTAssertTrue(FolderOwnership.isYearFile(".Kept 2026.txt.icloud"))
+        XCTAssertTrue(FolderOwnership.isYearFile("Notes 2026.txt"))
+        XCTAssertTrue(FolderOwnership.isYearFile(".Notes 2026.txt.icloud"))
         XCTAssertFalse(FolderOwnership.isYearFile("Read this first.txt"))
-        XCTAssertFalse(FolderOwnership.isYearFile("Kept 2026 notes.txt"))
-        XCTAssertFalse(FolderOwnership.isYearFile("my Kept 2026.txt"))
+        XCTAssertFalse(FolderOwnership.isYearFile("Notes 2026 extra.txt"))
+        XCTAssertFalse(FolderOwnership.isYearFile("my Notes 2026.txt"))
     }
 
     // MARK: Key rule

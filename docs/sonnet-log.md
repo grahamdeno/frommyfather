@@ -1,4 +1,4 @@
-# Kept Sonnet handoff log
+# From My Father Sonnet handoff log
 
 ## Review level
 

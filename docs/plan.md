@@ -1,10 +1,10 @@
-# Kept: product plan
+# From My Father: product plan
 
 ## Start here
 
 - **What it is:** a private iPhone notebook you write to yourself, kept as plain text for your family.
 - **Where things stand:** Stage 4, first build written, 9 Dec 2026. Waiting on Grok's setup and the first CI run.
-- **Claude project:** "App | Kept". Chats: Kept Product, Kept Build, Kept Review, Kept Grok.
+- **Claude project:** "App | From My Father". Chats: From My Father Product, From My Father Build, From My Father Review, From My Father Grok.
 - **Read next:** Decision log, then Next steps.
 
 ## Concept
@@ -17,7 +17,7 @@
 - **What exists:** stoic. (wellness bundle, subscriptions), Day One (general diary, subscription), Apple Journal
   (events and memories, streaks), legacy apps such as Airloom Journal, From, Mama, My Heartspace and AfterLife (about
   the child's life, or need an account, a server and someone to confirm a death).
-  **Kept's difference:** principles written to yourself and reread, handed on in plain files that need no app,
+  **From My Father's difference:** principles written to yourself and reread, handed on in plain files that need no app,
   account or company.
 - **Core loop:** open the app, and a past note comes back; write a morning or evening note, or a free note; mark it
   For them or Private; the family copy updates itself.
@@ -51,14 +51,14 @@
 
 ## Platform check
 
-- **Apple features:** iCloud Drive (iCloud Documents) container `iCloud.com.grahamdeno.kept`; Keychain with
-  iCloud sync; LocalAuthentication; CryptoKit. **Permissions:** Face ID ("Kept uses Face ID to unlock your private
+- **Apple features:** iCloud Drive (iCloud Documents) container `iCloud.com.grahamdeno.frommyfather`; Keychain with
+  iCloud sync; LocalAuthentication; CryptoKit. **Permissions:** Face ID ("From My Father uses Face ID to unlock your private
   notes.").
 - **Leaves the phone:** only the family copy (For them notes as plain text) in the person's own iCloud Drive, and the
   private-note key in their iCloud Keychain. No server of ours. **Running costs:** none at any number of users.
 - **Review risks:** 5.1.1 (privacy): no data collected, App Privacy "Data Not Collected". 2.1 (completeness): the
   reviewer needs no account. 4.2 (minimum functionality): the family copy and returns make it more than a text box.
-- **Open technical question:** whether `url(forUbiquityContainerIdentifier:)` shows the Kept folder in Files on first
+- **Open technical question:** whether `url(forUbiquityContainerIdentifier:)` shows the From My Father folder in Files on first
   install without a restart. Checked on device in the first test build.
 
 ## Copy deck
@@ -67,7 +67,7 @@ The full deck is `App/Copy.swift`. Key strings:
 
 | Where | Text |
 |---|---|
-| App Store name | Kept (subject to Grok's name check) |
+| App Store name | From My Father |
 | Welcome lead | A notebook you write to yourself. |
 | Audience | For them / Private |
 | Audience hint | For them is saved for your family. Private stays locked on this phone. |
@@ -99,9 +99,9 @@ The full deck is `App/Copy.swift`. Key strings:
 | 9 Dec 2026 | 1.0 frozen at Fable's six items | Smallest version that keeps the legacy promise |
 | 9 Dec 2026 | Free 1.0, no purchases, no Product IDs | No running costs; Product IDs are permanent |
 | 9 Dec 2026 | Repo public | No server or personal data in the repo; free Mac minutes |
-| 9 Dec 2026 | Name: Kept; bundle `com.grahamdeno.kept` | Short, and echoes keeping for the family |
+| 9 Dec 2026 | Name: From My Father; bundle `com.grahamdeno.frommyfather` (From My Father was not available) | Says who the notebook is from and who it is for |
 | 9 Dec 2026 | Fable go or no-go: go, with a smaller 1.0 | Stage 0 review |
-| 9 Dec 2026 | A separate app from Scales | Scales weighs one thought; Kept is the record of thinking |
+| 9 Dec 2026 | A separate app from Scales | Scales weighs one thought; From My Father is the record of thinking |
 
 ## Next steps
 

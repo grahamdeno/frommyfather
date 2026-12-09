@@ -1,20 +1,20 @@
 import Foundation
-import KeptCore
+import NotebookCore
 
 /// Where the family copy is written.
 ///
-/// First choice: the app's folder in iCloud Drive ("Kept" in the Files app), which a Legacy Contact can reach.
-/// If iCloud Drive is off, the copy goes to the app's own folder on the phone (Files: On My iPhone > Kept) and the
+/// First choice: the app's folder in iCloud Drive ("From My Father" in the Files app), which a Legacy Contact can reach.
+/// If iCloud Drive is off, the copy goes to the app's own folder on the phone (Files: On My iPhone > From My Father) and the
 /// For your family page says so plainly.
 ///
-/// Safety rules (decided in KeptCore's `FolderOwnership`, which is tested):
-/// - A hidden marker names the notebook that owns the folder. Kept never writes into, or removes files from, a
+/// Safety rules (decided in NotebookCore's `FolderOwnership`, which is tested):
+/// - A hidden marker names the notebook that owns the folder. From My Father never writes into, or removes files from, a
 ///   folder owned by another notebook, so an earlier family copy can't be erased by a fresh start.
 /// - An unmarked iCloud folder is claimed only after iCloud has listed its contents this launch.
-/// - Only Kept's own year files are ever removed, and only when this notebook has no For them note for that year.
+/// - Only From My Father's own year files are ever removed, and only when this notebook has no For them note for that year.
 /// - After a successful copy to iCloud Drive, this notebook's older copy on the phone is cleared.
 enum FamilyFolder {
-    static let containerID = "iCloud.com.grahamdeno.kept"
+    static let containerID = "iCloud.com.grahamdeno.frommyfather"
 
     enum Place: String, Codable {
         case iCloudDrive

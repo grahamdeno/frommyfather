@@ -16,7 +16,7 @@ public struct Sealer {
 
     /// A one-way fingerprint of a key, stored in the notebook to tell which key sealed its private notes.
     public static func fingerprint(of keyData: Data) -> String {
-        SHA256.hash(data: Data("kept-key-check".utf8) + keyData).map { String(format: "%02x", $0) }.joined()
+        SHA256.hash(data: Data("frommyfather-key-check".utf8) + keyData).map { String(format: "%02x", $0) }.joined()
     }
 
     public static func newKeyData() -> Data {

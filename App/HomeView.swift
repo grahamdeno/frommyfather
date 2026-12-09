@@ -1,4 +1,4 @@
-import KeptCore
+import NotebookCore
 import SwiftUI
 
 /// One job: read what came back, or start writing.

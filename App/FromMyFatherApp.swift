@@ -1,7 +1,7 @@
 import SwiftUI
 
 @main
-struct KeptApp: App {
+struct FromMyFatherApp: App {
     @State private var store = NotebookStore()
     @Environment(\.scenePhase) private var scenePhase
 

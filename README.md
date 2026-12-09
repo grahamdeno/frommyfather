@@ -1,4 +1,4 @@
-# Kept
+# From My Father
 
 A private iPhone notebook you write to yourself, kept for the people who come after you.
 
@@ -14,10 +14,10 @@ No account, no server, no analytics, no AI.
 ```sh
 brew install xcodegen
 xcodegen generate
-open Kept.xcodeproj
+open FromMyFather.xcodeproj
 ```
 
-Tests for the notebook rules: `swift test --package-path Packages/KeptCore`.
+Tests for the notebook rules: `swift test --package-path Packages/NotebookCore`.
 Privacy guard: `python3 -I scripts/privacy_guard.py --self-test && python3 -I scripts/privacy_guard.py`.
 
 ## Docs

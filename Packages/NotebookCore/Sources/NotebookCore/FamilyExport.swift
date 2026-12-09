@@ -7,7 +7,7 @@ import Foundation
 public enum FamilyExport {
     public static let readmeFileName = "Read this first.txt"
 
-    /// The calendar for a note: Gregorian always (file names stay "Kept 2026.txt"), in the zone the note was written
+    /// The calendar for a note: Gregorian always (file names stay "Notes 2026.txt"), in the zone the note was written
     /// in, or the fallback zone for notes without one.
     static func calendar(for note: Note, fallback: TimeZone) -> Calendar {
         var cal = Calendar(identifier: .gregorian)
@@ -15,7 +15,7 @@ public enum FamilyExport {
         return cal
     }
 
-    /// One file per calendar year: "Kept 2026.txt" -> contents.
+    /// One file per calendar year: "Notes 2026.txt" -> contents.
     public static func files(
         for notebook: Notebook,
         fallbackTimeZone: TimeZone = .current,
@@ -37,7 +37,7 @@ public enum FamilyExport {
             let body = notes.map {
                 entry(for: $0, calendar: calendar(for: $0, fallback: fallbackTimeZone), locale: locale)
             }.joined(separator: "\n\n")
-            result["Kept \(year).txt"] = header + "\n\n" + body + "\n"
+            result["Notes \(year).txt"] = header + "\n\n" + body + "\n"
         }
         return result
     }
@@ -84,7 +84,7 @@ public enum FamilyExport {
             who = "the person who kept them"
         }
         return """
-        These are notes written by \(who) in an app called Kept.
+        These are notes written by \(who) in an app called From My Father.
 
         They were written to themselves, not to you, so they are honest rather than polished. They were kept here \
         so that you could read them one day.

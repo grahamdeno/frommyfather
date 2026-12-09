@@ -94,7 +94,7 @@ public struct Notebook: Codable, Equatable, Sendable {
     public var familyName: String?
     public var keyFingerprint: String?
     /// A subfolder of the family folder, used when the top folder belongs to an earlier notebook and the person
-    /// chose to keep both. Nil means the top of the Kept folder.
+    /// chose to keep both. Nil means the top of the From My Father folder.
     public var familyFolderName: String?
 
     public init(

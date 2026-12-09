@@ -1,4 +1,4 @@
-import KeptCore
+import NotebookCore
 import SwiftUI
 
 struct NotesListView: View {

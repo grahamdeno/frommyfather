@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Kept privacy guard. Enforces the privacy promise in CI.
+"""From My Father privacy guard. Enforces the privacy promise in CI.
 
-Kept has no account, no server, no analytics and no third-party SDKs. The only data that leaves the app is the
+From My Father has no account, no server, no analytics and no third-party SDKs. The only data that leaves the app is the
 family copy: plain-text files of notes marked For them, written to the app's own iCloud Drive folder. Private notes
-are sealed with a key in the iCloud Keychain and are never written to that folder (KeptCore tests prove it).
+are sealed with a key in the iCloud Keychain and are never written to that folder (NotebookCore tests prove it).
 
 Usage:
     python3 -I scripts/privacy_guard.py              check the repo; exit 1 on any violation
@@ -39,9 +39,9 @@ SOURCE_RULES = [
 ]
 
 ALLOWED_ENTITLEMENTS = {
-    "com.apple.developer.icloud-container-identifiers": ["iCloud.com.grahamdeno.kept"],
+    "com.apple.developer.icloud-container-identifiers": ["iCloud.com.grahamdeno.frommyfather"],
     "com.apple.developer.icloud-services": ["CloudDocuments"],
-    "com.apple.developer.ubiquity-container-identifiers": ["iCloud.com.grahamdeno.kept"],
+    "com.apple.developer.ubiquity-container-identifiers": ["iCloud.com.grahamdeno.frommyfather"],
 }
 
 ALLOWED_USAGE_KEYS = {"NSFaceIDUsageDescription"}
@@ -65,7 +65,7 @@ def violations_in_plist(data):
     found = []
     for key in data:
         if key.startswith("NS") and key.endswith("UsageDescription") and key not in ALLOWED_USAGE_KEYS:
-            found.append(("permission", f"{key}: Kept asks for no permission besides Face ID"))
+            found.append(("permission", f"{key}: From My Father asks for no permission besides Face ID"))
     if data.get("NSAppTransportSecurity"):
         found.append(("network", "NSAppTransportSecurity must not be set"))
     return found
@@ -116,7 +116,7 @@ def check_repo():
         text = path.read_text(encoding="utf-8")
         for name, why in violations_in_source(text):
             problems.append((path, name, why))
-    ent = ROOT / "App/Kept.entitlements"
+    ent = ROOT / "App/FromMyFather.entitlements"
     for name, why in violations_in_entitlements(plistlib.loads(ent.read_bytes())):
         problems.append((ent, name, why))
     info = ROOT / "App/Info.plist"
@@ -180,7 +180,7 @@ def self_test():
         failures.append("registry package not caught")
     if not violations_in_package('.binaryTarget(name: "X", url: "u", checksum: "c")'):
         failures.append("binary target not caught")
-    local = "packages:\n  KeptCore:\n    path: Packages/KeptCore\ntargets:\n  Kept:\n    type: application\n"
+    local = "packages:\n  NotebookCore:\n    path: Packages/NotebookCore\ntargets:\n  FromMyFather:\n    type: application\n"
     if violations_in_project(local):
         failures.append("false alarm on a local XcodeGen package")
     if violations_in_project((ROOT / "project.yml").read_text(encoding="utf-8")):
@@ -197,7 +197,7 @@ def self_test():
     for remote in remote_samples:
         if not violations_in_project(remote):
             failures.append(f"remote XcodeGen form not caught: {remote!r}")
-    if is_package_test(("App", "Tests", "X.swift")) or not is_package_test(("Packages", "KeptCore", "Tests", "X.swift")):
+    if is_package_test(("App", "Tests", "X.swift")) or not is_package_test(("Packages", "NotebookCore", "Tests", "X.swift")):
         failures.append("test-folder skip is wrong")
     for f in failures:
         print(f"::error::self-test: {f}")

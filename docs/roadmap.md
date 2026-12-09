@@ -1,14 +1,14 @@
-# Kept roadmap
+# From My Father roadmap
 
-The running plan for Kept. It follows Graham's playbook (grahamdeno/playbook, version 1.5.0): the process, roles,
+The running plan for From My Father. It follows Graham's playbook (grahamdeno/playbook, version 1.5.0): the process, roles,
 rules and item format live there and aren't repeated here.
 
 **To pick up the work:** read "Where things stand", then "Decision log" (in docs/plan.md), then "Release scope".
 
 ## Project and chats
 
-- **Claude project:** "App | Kept".
-- **Standing chats:** Kept Product (Opus), Kept Build (Sonnet), Kept Review (Fable), Kept Grok.
+- **Claude project:** "App | From My Father".
+- **Standing chats:** From My Father Product (Opus), From My Father Build (Sonnet), From My Father Review (Fable), From My Father Grok.
 
 ## Where things stand (9 Dec 2026)
 
@@ -21,14 +21,14 @@ rules and item format live there and aren't repeated here.
 - **Standing rules:** see CLAUDE.md.
 - **Core flow (regression list):** first run, enter name, Start; write a morning note For them, Save; write an
   evening note Private, Save; reopen the next day and a past note comes back; open For your family and see
-  "Copied to iCloud Drive"; the Kept folder in Files holds "Read this first.txt" and "Kept [year].txt", and the
+  "Copied to iCloud Drive"; the From My Father folder in Files holds "Read this first.txt" and "Notes [year].txt", and the
   private note's text is in neither.
 - **Edge cases always checked in Shape:** iCloud Drive off; iCloud Keychain off; Face ID not set up; largest text;
   a notebook from a newer version; hundreds of notes; a note edited from For them to Private (its text must leave the
   family copy at the next copy).
 - **Guard:** `scripts/privacy_guard.py` enforces no network, no cloud database, no SDKs or AI, only the allowed
   entitlements and Face ID.
-- **Websites:** none yet. A privacy policy and support page are needed before submission (kept.tangomike.app).
+- **Websites:** none yet. A privacy policy and support page are needed before submission (frommyfather.tangomike.app).
 - **Compiled-in dates or values:** none.
 
 ## Steps that can't be undone (this product)
@@ -56,7 +56,7 @@ rules and item format live there and aren't repeated here.
 
 ## Backlog
 
-### 1. Epic: Kept 1.0 (approved 9 Dec 2026)
+### 1. Epic: From My Father 1.0 (approved 9 Dec 2026)
 
 **Goal:** a notebook Graham writes in daily, whose For them notes reach his family as plain files.
 
@@ -92,8 +92,8 @@ As a writer, I want private notes sealed so that nobody can read them, my family
 
 #### 1.5 Family copy
 As a writer, I want For them notes copied as plain text for my family so that they can read them without this app.
-- Given any save, then within a few seconds the folder holds "Read this first.txt" and one "Kept [year].txt" per year.
-- Given a Private note, then its text is in no exported file (KeptCore test, including a wrongly unsealed note).
+- Given any save, then within a few seconds the folder holds "Read this first.txt" and one "Notes [year].txt" per year.
+- Given a Private note, then its text is in no exported file (NotebookCore test, including a wrongly unsealed note).
 - Given iCloud Drive is off, then the copy goes to the app's folder on the phone and the family page says so in the
   accent color.
 - Given a copy fails, then the family page says when and offers Copy now.

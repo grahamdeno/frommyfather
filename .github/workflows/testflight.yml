@@ -13,7 +13,7 @@ permissions:
   contents: read
 
 # Generates the Xcode project, archives the iPhone app, signs it with the App Store Connect API key,
-# and uploads it to TestFlight for Kept (bundle com.grahamdeno.kept). Does not submit for review.
+# and uploads it to TestFlight for From My Father (bundle com.grahamdeno.frommyfather). Does not submit for review.
 # Needs Graham's test build go naming the commit. Listed in CLAUDE.md under uploads and deploys.
 #
 # Signing reuses one saved Apple Development certificate ("Apple Development: Graham DeNoyer",
@@ -95,11 +95,11 @@ jobs:
         run: |
           set -euo pipefail
           xcodebuild archive \
-            -project Kept.xcodeproj \
-            -scheme Kept \
+            -project FromMyFather.xcodeproj \
+            -scheme FromMyFather \
             -configuration Release \
             -destination 'generic/platform=iOS' \
-            -archivePath "$RUNNER_TEMP/Kept.xcarchive" \
+            -archivePath "$RUNNER_TEMP/FromMyFather.xcarchive" \
             -allowProvisioningUpdates \
             -authenticationKeyPath "$RUNNER_TEMP/private_keys/AuthKey_${ASC_KEY_ID}.p8" \
             -authenticationKeyID "$ASC_KEY_ID" \
@@ -111,7 +111,7 @@ jobs:
       - name: Check the archive used the saved certificate
         run: |
           set -euo pipefail
-          SIGNED=$(codesign -dvv "$RUNNER_TEMP/Kept.xcarchive/Products/Applications/"*.app 2>&1)
+          SIGNED=$(codesign -dvv "$RUNNER_TEMP/FromMyFather.xcarchive/Products/Applications/"*.app 2>&1)
           if ! grep -q "Authority=Apple Development: Graham DeNoyer (9Q379Q3GY4)" <<<"$SIGNED"; then
             echo "The archive was not signed with the saved certificate. Stopping before upload."
             grep "Authority=" <<<"$SIGNED" || true
@@ -148,7 +148,7 @@ jobs:
           EOF
           plutil -lint "$RUNNER_TEMP/ExportOptions.plist"
           xcodebuild -exportArchive \
-            -archivePath "$RUNNER_TEMP/Kept.xcarchive" \
+            -archivePath "$RUNNER_TEMP/FromMyFather.xcarchive" \
             -exportPath "$RUNNER_TEMP/export" \
             -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
             -allowProvisioningUpdates \

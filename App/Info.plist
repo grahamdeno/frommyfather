@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
-	<string>Kept</string>
+	<string>From My Father</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -13,7 +13,7 @@
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>Kept</string>
+	<string>From My Father</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
@@ -29,15 +29,15 @@
 	<key>UIFileSharingEnabled</key>
 	<true/>
 	<key>NSFaceIDUsageDescription</key>
-	<string>Kept uses Face ID to unlock your private notes.</string>
+	<string>From My Father uses Face ID to unlock your private notes.</string>
 	<key>NSUbiquitousContainers</key>
 	<dict>
-		<key>iCloud.com.grahamdeno.kept</key>
+		<key>iCloud.com.grahamdeno.frommyfather</key>
 		<dict>
 			<key>NSUbiquitousContainerIsDocumentScopePublic</key>
 			<true/>
 			<key>NSUbiquitousContainerName</key>
-			<string>Kept</string>
+			<string>From My Father</string>
 			<key>NSUbiquitousContainerSupportedFolderLevels</key>
 			<string>Any</string>
 		</dict>

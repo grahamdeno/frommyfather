@@ -1,4 +1,4 @@
-import KeptCore
+import NotebookCore
 import SwiftUI
 
 /// Writing a new note, or editing one. One decision: write, then Save.

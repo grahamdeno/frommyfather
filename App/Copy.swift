@@ -3,10 +3,10 @@ import Foundation
 /// Every user-facing string, in one place. The copy deck in docs/plan.md matches this file.
 /// Rules: plain words, no exclamation marks, no guilt, no pronouns for other people.
 enum Copy {
-    static let appName = "Kept"
+    static let appName = "From My Father"
 
     enum Welcome {
-        static let title = "Kept"
+        static let title = "From My Father"
         static let lead = "A notebook you write to yourself."
         static let body = "Notes marked For them are saved as plain text in your iCloud Drive, so the people who come after you can read them one day. Private notes stay locked on this phone."
         static let nameLabel = "Your name, as your family should see it"
@@ -66,8 +66,8 @@ enum Copy {
         static let title = "For your family"
         static let lead = "Your notes marked For them are copied, as plain text, to a folder your family can open without this app."
         static let whereHeading = "Where they are"
-        static let whereBody = "In the Files app, under iCloud Drive, in the folder named Kept. There is one file for each year, and a file called Read this first."
-        static let whereBodyLocal = "Right now they are only on this phone, in the Files app under On My iPhone, in the folder named Kept. Turn on iCloud Drive so they reach your iCloud account, where your family can get them."
+        static let whereBody = "In the Files app, under iCloud Drive, in the folder named From My Father. There is one file for each year, and a file called Read this first."
+        static let whereBodyLocal = "Right now they are only on this phone, in the Files app under On My iPhone, in the folder named From My Father. Turn on iCloud Drive so they reach your iCloud account, where your family can get them."
         static let legacyHeading = "How your family gets them"
         static let legacyBody = "Add a Legacy Contact in the Settings app: tap your name, then Sign-In & Security, then Legacy Contact. After your death, that person can ask Apple for access to your iCloud data, including this folder. Keep a copy of the access key with your will or estate papers."
         static let privateHeading = "What stays private"
@@ -81,22 +81,22 @@ enum Copy {
         static func copied(_ when: String) -> String { "Copied to iCloud Drive \(when)." }
         static func copiedLocal(_ when: String) -> String { "Copied \(when), but only to this phone. iCloud Drive is off, so your family could not reach these files. Turn on iCloud Drive in Settings." }
         static func failed(_ when: String) -> String { "The last copy failed \(when). Your notes are safe in the app. Tap Copy now to try again." }
-        static let otherNotebook = "The Kept folder in iCloud Drive holds notes from an earlier Kept notebook, perhaps from before the app was reinstalled. Kept will not change or remove them, so nothing new is being copied yet. Your notes are safe in the app."
+        static let otherNotebook = "The From My Father folder in iCloud Drive holds notes from an earlier notebook, perhaps from before the app was reinstalled. They won't be changed or removed, so nothing new is being copied yet. Your notes are safe in the app."
         static let keepBoth = "Keep both"
-        static let keepBothHint = "The earlier files stay exactly as they are. This notebook is copied into its own folder inside Kept."
-        static let checking = "Checking the Kept folder in iCloud Drive before the first copy. This can take a minute after installing. Tap Copy now to check again."
-        static func folderName(_ name: String) -> String { "This notebook is copied into the folder \(name), inside Kept." }
+        static let keepBothHint = "The earlier files stay exactly as they are. This notebook is copied into its own folder inside From My Father."
+        static let checking = "Checking the From My Father folder in iCloud Drive before the first copy. This can take a minute after installing. Tap Copy now to check again."
+        static func folderName(_ name: String) -> String { "This notebook is copied into the folder \(name), inside From My Father." }
     }
 
     enum Errors {
-        static let cannotRead = "Kept could not read your notebook. Nothing has been changed. Restart the app, and if this stays, contact support."
-        static let newerSchema = "Your notebook was saved by a newer version of Kept. Update the app to read it. Nothing has been changed."
+        static let cannotRead = "From My Father could not read your notebook. Nothing has been changed. Restart the app, and if this stays, contact support."
+        static let newerSchema = "Your notebook was saved by a newer version of From My Father. Update the app to read it. Nothing has been changed."
         static let cannotSave = "That note could not be saved. Your writing is still here. Try Save again."
         static let cannotSeal = "That private note could not be locked, so it was not saved. Check that iCloud Keychain is on, then try again."
         static let keyWaiting = "The key for your private notes isn't on this phone, so this private note was not saved. It comes from iCloud Keychain: check that it is on in Settings, under your name, then iCloud. It can take a few minutes to arrive. Notes For them can still be saved."
         static let keyMismatch = "This phone has a different key from the one your private notes were locked with, so this private note was not saved. Nothing was changed. Check that you are signed in to the same Apple Account with iCloud Keychain on."
         static let cannotDelete = "That note could not be deleted. Nothing was changed. Try again."
-        static let recovered = "Your notebook file could not be read, so Kept opened the copy saved just before it. The most recent change may be missing."
+        static let recovered = "Your notebook file could not be read, so From My Father opened the copy saved just before it. The most recent change may be missing."
         static let ok = "OK"
     }
 }

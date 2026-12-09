@@ -19,7 +19,7 @@ import Security
 ///
 /// Never change `service` or the account format: every sealed note would be orphaned.
 enum KeyStore {
-    private static let service = "com.grahamdeno.kept.private-notes"
+    private static let service = "com.grahamdeno.frommyfather.private-notes"
 
     private static func account(for notebookID: UUID) -> String { "sealing-key-v1-\(notebookID.uuidString)" }
 

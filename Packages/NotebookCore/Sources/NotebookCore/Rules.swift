@@ -1,6 +1,6 @@
 import Foundation
 
-/// Decides whether the family copy may write into a folder. Pure logic, tested in KeptCore.
+/// Decides whether the family copy may write into a folder. Pure logic, tested in NotebookCore.
 ///
 /// A folder is ours only when its marker names this notebook. An unmarked folder may be claimed only when it holds
 /// no year files and, for iCloud Drive, only after iCloud has listed the folder's contents this launch: right after
@@ -12,12 +12,12 @@ public enum FolderOwnership {
         case checking
     }
 
-    public static let markerName = ".kept-notebook"
+    public static let markerName = ".frommyfather-notebook"
 
-    /// "Kept 2026.txt", or iCloud's placeholder for it before download (".Kept 2026.txt.icloud").
+    /// "Notes 2026.txt", or iCloud's placeholder for it before download (".Notes 2026.txt.icloud").
     public static func isYearFile(_ name: String) -> Bool {
         let real = realName(name)
-        return real.range(of: #"^Kept \d{4}\.txt$"#, options: .regularExpression) != nil
+        return real.range(of: #"^Notes \d{4}\.txt$"#, options: .regularExpression) != nil
     }
 
     /// The name of a file whether or not iCloud has downloaded it yet.
@@ -46,7 +46,7 @@ public enum FolderOwnership {
     }
 }
 
-/// Decides how a private note may be sealed, given the key on this phone. Pure logic, tested in KeptCore.
+/// Decides how a private note may be sealed, given the key on this phone. Pure logic, tested in NotebookCore.
 ///
 /// A new key is made only when no sealed note exists. If sealed notes exist, only the key that sealed them is used.
 public enum KeyRule {
