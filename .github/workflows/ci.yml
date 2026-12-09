@@ -1,0 +1,56 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["docs/**", "**.md", "site/**"]
+  pull_request:
+    paths-ignore: ["docs/**", "**.md", "site/**"]
+
+permissions:
+  contents: read
+
+# Compile and test only. This workflow does not archive, upload to TestFlight, or write to App Store Connect.
+jobs:
+  guard:
+    name: Privacy guard
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Self-test the guard
+        run: python3 -I scripts/privacy_guard.py --self-test
+      - name: Check the privacy promise
+        run: python3 -I scripts/privacy_guard.py
+
+  core:
+    name: KeptCore tests
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run the KeptCore tests
+        run: swift test --package-path Packages/KeptCore
+
+  app:
+    name: iPhone app build
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generate the Xcode project
+        run: |
+          brew install xcodegen
+          xcodegen generate
+      - name: Build the iPhone app
+        run: |
+          set -euo pipefail
+          UDID=$(python3 -c 'import json,subprocess,sys; data=json.loads(subprocess.check_output(["xcrun","simctl","list","devices","available","-j"])); matches=[d["udid"] for runtime,devices in data.get("devices",{}).items() if "iOS" in runtime for d in devices if d.get("isAvailable") and str(d.get("name","")).startswith("iPhone")]; print(matches[0]) if matches else sys.exit(1)')
+          echo "Using iPhone simulator $UDID"
+          xcodebuild \
+            -project Kept.xcodeproj \
+            -scheme Kept \
+            -destination "platform=iOS Simulator,id=$UDID,arch=arm64" \
+            -configuration Debug \
+            ONLY_ACTIVE_ARCH=YES \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
