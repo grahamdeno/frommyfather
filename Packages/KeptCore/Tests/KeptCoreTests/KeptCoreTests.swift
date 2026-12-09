@@ -92,7 +92,7 @@ final class KeptCoreTests: XCTestCase {
         var leaky = note("PRIVATE-MARKER", date(2026, 5, 1), audience: .private)
         leaky.sealed = sealed
         let shared = note("for the family", date(2026, 5, 2))
-        let files = FamilyExport.files(for: Notebook(notes: [leaky, shared]), calendar: calendar)
+        let files = FamilyExport.files(for: Notebook(notes: [leaky, shared]), fallbackTimeZone: calendar.timeZone)
         for (_, contents) in files {
             XCTAssertFalse(contents.contains("PRIVATE-MARKER"))
         }
@@ -105,7 +105,7 @@ final class KeptCoreTests: XCTestCase {
             note("first", date(2026, 1, 1)),
             note("next year", date(2027, 1, 1))
         ]
-        let files = FamilyExport.files(for: Notebook(notes: notes, familyName: "Graham"), calendar: calendar)
+        let files = FamilyExport.files(for: Notebook(notes: notes, familyName: "Graham"), fallbackTimeZone: calendar.timeZone)
         XCTAssertEqual(Set(files.keys), ["Read this first.txt", "Kept 2026.txt", "Kept 2027.txt"])
         let y2026 = files["Kept 2026.txt"]!
         XCTAssertTrue(y2026.hasPrefix("Graham, notes kept in 2026"))
@@ -116,7 +116,7 @@ final class KeptCoreTests: XCTestCase {
         var evening = Note(createdAt: date(2026, 12, 8, 21), kind: .evening, audience: .forThem, parts: Prompts.blankParts(for: .evening))
         evening.parts[3].text = "Call Dad."
         let blank = note("   ", date(2026, 12, 8))
-        let text = FamilyExport.files(for: Notebook(notes: [evening, blank]), calendar: calendar)["Kept 2026.txt"]!
+        let text = FamilyExport.files(for: Notebook(notes: [evening, blank]), fallbackTimeZone: calendar.timeZone)["Kept 2026.txt"]!
         XCTAssertTrue(text.contains("Evening\n\nTomorrow:\nCall Dad."))
         XCTAssertFalse(text.contains("Where did you go wrong today?"))
         XCTAssertEqual(text.components(separatedBy: "* * *").count - 1, 1)
@@ -128,9 +128,9 @@ final class KeptCoreTests: XCTestCase {
     }
 
     func testReadmeAlwaysPresentAndMentionsPrivate() {
-        let files = FamilyExport.files(for: Notebook(), calendar: calendar)
+        let files = FamilyExport.files(for: Notebook(), fallbackTimeZone: calendar.timeZone)
         XCTAssertEqual(Array(files.keys), ["Read this first.txt"])
-        XCTAssertTrue(files["Read this first.txt"]!.contains("Notes marked private were never saved here"))
+        XCTAssertTrue(files["Read this first.txt"]!.contains("Notes marked private are not in these files"))
     }
 
     // MARK: Notebook file
@@ -165,4 +165,88 @@ final class KeptCoreTests: XCTestCase {
         try NotebookFile.save(nb, to: url)
         XCTAssertEqual(try NotebookFile.load(from: url), nb)
     }
+
+    // MARK: Review 1 fixes
+
+    func testExportUsesTheZoneTheNoteWasWrittenIn() {
+        // 9 pm on 31 Dec 2026 in New York is 2 am on 1 Jan 2027 in UTC.
+        var n = note("new year's eve", date(2026, 12, 31, 21))
+        n.timeZoneID = "America/New_York"
+        let files = FamilyExport.files(for: Notebook(notes: [n]), fallbackTimeZone: TimeZone(identifier: "UTC")!)
+        XCTAssertNotNil(files["Kept 2026.txt"])
+        XCTAssertNil(files["Kept 2027.txt"])
+        XCTAssertTrue(files["Kept 2026.txt"]!.contains("Thursday, December 31, 2026, 9:00 PM"))
+    }
+
+    func testFingerprintIsStableAndKeySpecific() {
+        let key = Sealer.newKeyData()
+        XCTAssertEqual(Sealer.fingerprint(of: key), Sealer.fingerprint(of: key))
+        XCTAssertNotEqual(Sealer.fingerprint(of: key), Sealer.fingerprint(of: Sealer.newKeyData()))
+        XCTAssertEqual(Sealer.fingerprint(of: key).count, 64)
+    }
+
+    func testSealingClearsPrivateTextAndLeavesForThemAlone() throws {
+        let sealer = Sealer(keyData: Sealer.newKeyData())
+        let stored = try NoteSealing.prepare(note("secret", date(2026, 12, 9), audience: .private), with: sealer)
+        XCTAssertTrue(stored.parts.isEmpty)
+        XCTAssertEqual(try sealer.open(stored.sealed!), [NotePart(text: "secret")])
+        let open = try NoteSealing.prepare(note("open", date(2026, 12, 9)), with: nil)
+        XCTAssertEqual(open.parts, [NotePart(text: "open")])
+        XCTAssertNil(open.sealed)
+    }
+
+    func testSealingWithoutAKeyFails() {
+        XCTAssertThrowsError(try NoteSealing.prepare(note("s", date(2026, 12, 9), audience: .private), with: nil))
+    }
+
+    func testUnsealedPrivateNoteIsNeverWritten() {
+        let leaky = note("readable", date(2026, 12, 9), audience: .private)
+        XCTAssertThrowsError(try NotebookFile.encode(Notebook(notes: [leaky]))) { error in
+            XCTAssertEqual(error as? NotebookFileError, .unsealedPrivateNote)
+        }
+    }
+
+    func testSaveKeepsPreviousCopyAndFallbackRecovers() throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).appendingPathComponent("notebook.json")
+        let first = Notebook(notes: [note("first", date(2026, 12, 8))])
+        let second = Notebook(notes: [note("first", date(2026, 12, 8)), note("second", date(2026, 12, 9))])
+        try NotebookFile.save(first, to: url)
+        try NotebookFile.save(second, to: url)
+        XCTAssertEqual(try NotebookFile.load(from: NotebookFile.previousURL(for: url)), first)
+        try Data("damaged".utf8).write(to: url)
+        let loaded = try NotebookFile.loadWithFallback(from: url)
+        XCTAssertTrue(loaded.recovered)
+        XCTAssertEqual(loaded.notebook, first)
+    }
+
+    func testDamagedFileDoesNotReplaceThePreviousCopy() throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).appendingPathComponent("notebook.json")
+        let good = Notebook(notes: [note("good", date(2026, 12, 8))])
+        try NotebookFile.save(good, to: url)
+        try NotebookFile.save(good, to: url)
+        try Data("damaged".utf8).write(to: url)
+        try NotebookFile.save(Notebook(notes: [note("new", date(2026, 12, 9))]), to: url)
+        XCTAssertEqual(try NotebookFile.load(from: NotebookFile.previousURL(for: url)), good)
+    }
+
+    func testNewerSchemaIsNotReplacedByThePreviousCopy() throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).appendingPathComponent("notebook.json")
+        try NotebookFile.save(Notebook(), to: url)
+        try NotebookFile.encode(Notebook(schemaVersion: 99)).write(to: url)
+        XCTAssertThrowsError(try NotebookFile.loadWithFallback(from: url)) { error in
+            XCTAssertEqual(error as? NotebookFileError, .newerSchema(99))
+        }
+    }
+
+    func testNotebookIDAndFingerprintRoundTrip() throws {
+        let id = UUID()
+        let decoded = try NotebookFile.decode(NotebookFile.encode(Notebook(notebookID: id, keyFingerprint: "abc")))
+        XCTAssertEqual(decoded.notebookID, id)
+        XCTAssertEqual(decoded.keyFingerprint, "abc")
+    }
+
+    func testWholeSecond() {
+        XCTAssertEqual(Note.wholeSecond(Date(timeIntervalSince1970: 1_000.75)).timeIntervalSince1970, 1_000)
+    }
 }
+

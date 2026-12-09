@@ -7,10 +7,18 @@ import Foundation
 public enum FamilyExport {
     public static let readmeFileName = "Read this first.txt"
 
+    /// The calendar for a note: Gregorian always (file names stay "Kept 2026.txt"), in the zone the note was written
+    /// in, or the fallback zone for notes without one.
+    static func calendar(for note: Note, fallback: TimeZone) -> Calendar {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = note.timeZoneID.flatMap(TimeZone.init(identifier:)) ?? fallback
+        return cal
+    }
+
     /// One file per calendar year: "Kept 2026.txt" -> contents.
     public static func files(
         for notebook: Notebook,
-        calendar: Calendar = .current,
+        fallbackTimeZone: TimeZone = .current,
         locale: Locale = Locale(identifier: "en_US")
     ) -> [String: String] {
         let shared = notebook.notes
@@ -19,13 +27,16 @@ public enum FamilyExport {
 
         var byYear: [Int: [Note]] = [:]
         for note in shared {
-            byYear[calendar.component(.year, from: note.createdAt), default: []].append(note)
+            let cal = calendar(for: note, fallback: fallbackTimeZone)
+            byYear[cal.component(.year, from: note.createdAt), default: []].append(note)
         }
 
         var result: [String: String] = [readmeFileName: readme(familyName: notebook.familyName)]
         for (year, notes) in byYear {
             let header = heading(year: year, familyName: notebook.familyName)
-            let body = notes.map { entry(for: $0, calendar: calendar, locale: locale) }.joined(separator: "\n\n")
+            let body = notes.map {
+                entry(for: $0, calendar: calendar(for: $0, fallback: fallbackTimeZone), locale: locale)
+            }.joined(separator: "\n\n")
             result["Kept \(year).txt"] = header + "\n\n" + body + "\n"
         }
         return result
@@ -80,7 +91,7 @@ public enum FamilyExport {
 
         Each file holds one year, oldest note first. They are plain text and open in any app that reads text.
 
-        Notes marked private were never saved here. They stayed locked on the phone.
+        Notes marked private are not in these files. They stayed locked on the phone.
 
         """
     }

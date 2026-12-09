@@ -9,7 +9,11 @@ struct FamilyView: View {
     private var status: String {
         guard let last = store.lastExport else { return Copy.Family.never }
         let when = Dates.whenCopied(last.date)
-        if last.error != nil { return Copy.Family.failed(when) }
+        switch last.problem {
+        case .otherNotebook: return Copy.Family.otherNotebook
+        case .writeFailed: return Copy.Family.failed(when)
+        case nil: break
+        }
         switch last.place {
         case .iCloudDrive: return Copy.Family.copied(when)
         case .onThisPhone: return Copy.Family.copiedLocal(when)
@@ -18,7 +22,7 @@ struct FamilyView: View {
 
     private var statusIsProblem: Bool {
         guard let last = store.lastExport else { return true }
-        return last.error != nil || last.place == .onThisPhone
+        return last.problem != nil || last.place == .onThisPhone
     }
 
     var body: some View {
@@ -26,7 +30,7 @@ struct FamilyView: View {
             VStack(alignment: .leading, spacing: 24) {
                 Text(Copy.Family.lead).font(Theme.reading).foregroundStyle(Theme.ink)
 
-                Section(heading: Copy.Family.statusHeading) {
+                FamilySection(heading: Copy.Family.statusHeading) {
                     Text(status)
                         .foregroundStyle(statusIsProblem ? Theme.accent : Theme.ink)
                     WordButton(title: Copy.Family.saveNow) {
@@ -38,11 +42,13 @@ struct FamilyView: View {
                     }
                     .disabled(copying)
                 }
-                Section(heading: Copy.Family.whereHeading) { Text(Copy.Family.whereBody) }
-                Section(heading: Copy.Family.legacyHeading) { Text(Copy.Family.legacyBody) }
-                Section(heading: Copy.Family.privateHeading) { Text(Copy.Family.privateBody) }
-                Section(heading: Copy.Family.printHeading) { Text(Copy.Family.printBody) }
-                Section(heading: Copy.Family.nameLabel) {
+                FamilySection(heading: Copy.Family.whereHeading) {
+                    Text(store.lastExport?.place == .onThisPhone ? Copy.Family.whereBodyLocal : Copy.Family.whereBody)
+                }
+                FamilySection(heading: Copy.Family.legacyHeading) { Text(Copy.Family.legacyBody) }
+                FamilySection(heading: Copy.Family.privateHeading) { Text(Copy.Family.privateBody) }
+                FamilySection(heading: Copy.Family.printHeading) { Text(Copy.Family.printBody) }
+                FamilySection(heading: Copy.Family.nameLabel) {
                     TextField(Copy.Welcome.namePlaceholder, text: $name)
                         .font(Theme.writing)
                         .padding(12)
@@ -62,7 +68,7 @@ struct FamilyView: View {
         }
     }
 
-    private struct Section<Content: View>: View {
+    private struct FamilySection<Content: View>: View {
         let heading: String
         @ViewBuilder let content: Content
 

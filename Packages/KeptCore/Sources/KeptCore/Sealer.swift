@@ -14,6 +14,11 @@ public struct Sealer {
         self.key = SymmetricKey(data: keyData)
     }
 
+    /// A one-way fingerprint of a key, stored in the notebook to tell which key sealed its private notes.
+    public static func fingerprint(of keyData: Data) -> String {
+        SHA256.hash(data: Data("kept-key-check".utf8) + keyData).map { String(format: "%02x", $0) }.joined()
+    }
+
     public static func newKeyData() -> Data {
         SymmetricKey(size: .bits256).withUnsafeBytes { Data($0) }
     }
@@ -32,5 +37,20 @@ public struct Sealer {
         } catch {
             throw SealerError.cannotOpen
         }
+    }
+}
+
+/// Turns a note being saved into what is stored: a private note's text is sealed and its parts cleared.
+public enum NoteSealing {
+    public static func prepare(_ note: Note, with sealer: Sealer?) throws -> Note {
+        var stored = note
+        guard note.audience == .private else {
+            stored.sealed = nil
+            return stored
+        }
+        guard let sealer else { throw SealerError.cannotOpen }
+        stored.sealed = try sealer.seal(note.parts)
+        stored.parts = []
+        return stored
     }
 }

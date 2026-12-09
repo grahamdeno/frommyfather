@@ -14,6 +14,9 @@ struct NotesListView: View {
                     } else {
                         Button(Copy.Notes.unlock) { Task { await store.unlockPrivate() } }
                             .frame(minHeight: Theme.minTarget)
+                        if let message = store.unlockMessage {
+                            Text(message).font(Theme.label).foregroundStyle(Theme.accent)
+                        }
                     }
                 }
             }
@@ -76,7 +79,7 @@ struct NoteDetailView: View {
                         .font(Theme.label)
                         .foregroundStyle(Theme.muted)
                     if let parts = store.parts(of: note) {
-                        NoteText(parts: parts)
+                        NoteText(parts: parts, selectable: note.audience == .forThem)
                         if note.editedAt != nil {
                             Text(Copy.Notes.edited).font(Theme.label).foregroundStyle(Theme.muted)
                         }
@@ -85,7 +88,7 @@ struct NoteDetailView: View {
                             WordButton(title: Copy.Notes.delete) { confirmDelete = true }
                         }
                     } else {
-                        WordButton(title: Copy.Notes.unlock) { Task { await store.unlockPrivate() } }
+                        UnlockButton()
                     }
                 }
                 .padding(Theme.pad)

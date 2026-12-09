@@ -17,7 +17,12 @@ struct KeptApp: App {
                 store.becameActive()
             case .background:
                 store.didEnterBackground()
-                Task { await store.exportNow() }
+                // Ask iOS for time to finish the family copy before the app is suspended.
+                let task = UIApplication.shared.beginBackgroundTask(withName: "FamilyCopy")
+                Task {
+                    await store.exportNow()
+                    UIApplication.shared.endBackgroundTask(task)
+                }
             default:
                 break
             }

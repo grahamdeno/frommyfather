@@ -3,6 +3,14 @@ name: TestFlight
 # Manual only. Do not add push, pull_request, workflow_run, or any other trigger.
 on:
   workflow_dispatch:
+    inputs:
+      expected_sha:
+        description: "The full commit SHA named in Graham's test build go. The run stops if the checked-out commit differs."
+        required: true
+        type: string
+
+permissions:
+  contents: read
 
 # Generates the Xcode project, archives the iPhone app, signs it with the App Store Connect API key,
 # and uploads it to TestFlight for Kept (bundle com.grahamdeno.kept). Does not submit for review.
@@ -19,6 +27,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Check this is the commit Graham named
+        env:
+          EXPECTED_SHA: ${{ inputs.expected_sha }}
+        run: |
+          set -euo pipefail
+          if [ "$GITHUB_SHA" != "$EXPECTED_SHA" ]; then
+            echo "This run is on $GITHUB_SHA, but the test build go named $EXPECTED_SHA. Stopping before anything is built."
+            exit 1
+          fi
+          echo "Building the commit named in the test build go: $GITHUB_SHA"
+
       - name: Privacy guard
         run: |
           python3 -I scripts/privacy_guard.py --self-test
@@ -27,6 +46,7 @@ jobs:
       - name: Generate the Xcode project
         run: |
           brew install xcodegen
+          xcodegen --version
           xcodegen generate
 
       - name: Install the App Store Connect API key

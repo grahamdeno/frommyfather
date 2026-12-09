@@ -15,7 +15,7 @@ import re
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-SOURCE_DIRS = ["App", "Packages/KeptCore/Sources"]
+SKIP_PARTS = {".build", "Tests", ".git", "DerivedData", "build"}
 
 IMPORT = r"^\s*(?:@\w+\s+)*import\s+(?:\w+\s+)?"
 
@@ -77,25 +77,61 @@ def violations_in_package(text):
     return []
 
 
+def violations_in_project(text):
+    """Every XcodeGen package must be a local path: no url, github or other remote source."""
+    found = []
+    in_packages = False
+    entry = None
+    entries = {}
+    for line in text.splitlines():
+        if re.match(r"^packages\s*:", line):
+            in_packages = True
+            continue
+        if in_packages and re.match(r"^\S", line):
+            in_packages = False
+        if not in_packages:
+            continue
+        m = re.match(r"^  (\S[^:]*):\s*$", line)
+        if m:
+            entry = m.group(1)
+            entries[entry] = []
+        elif entry and line.strip():
+            entries[entry].append(line.strip())
+    for name, body in entries.items():
+        keys = {b.split(":", 1)[0].strip() for b in body}
+        if "path" not in keys or keys & {"url", "github", "from", "exactVersion", "branch", "revision"}:
+            found.append(("remote package", f"project.yml package {name} must be a local path"))
+    return found
+
+
+def swift_files():
+    for path in sorted(ROOT.rglob("*.swift")):
+        if SKIP_PARTS.isdisjoint(path.relative_to(ROOT).parts):
+            yield path
+
+
 def check_repo():
     problems = []
-    for folder in SOURCE_DIRS:
-        for path in sorted((ROOT / folder).rglob("*.swift")):
-            text = path.read_text(encoding="utf-8")
-            for name, why in violations_in_source(text):
-                problems.append((path, name, why))
+    for path in swift_files():
+        if path.name == "Package.swift":
+            continue
+        text = path.read_text(encoding="utf-8")
+        for name, why in violations_in_source(text):
+            problems.append((path, name, why))
     ent = ROOT / "App/Kept.entitlements"
     for name, why in violations_in_entitlements(plistlib.loads(ent.read_bytes())):
         problems.append((ent, name, why))
     info = ROOT / "App/Info.plist"
     for name, why in violations_in_plist(plistlib.loads(info.read_bytes())):
         problems.append((info, name, why))
-    for pkg in [ROOT / "Packages/KeptCore/Package.swift"]:
+    for pkg in swift_files():
+        if pkg.name != "Package.swift":
+            continue
         for name, why in violations_in_package(pkg.read_text(encoding="utf-8")):
             problems.append((pkg, name, why))
-    project = (ROOT / "project.yml").read_text(encoding="utf-8")
-    if re.search(r"^\s+url\s*:", project, re.M):
-        problems.append((ROOT / "project.yml", "remote package", "no remote Swift packages"))
+    project = ROOT / "project.yml"
+    for name, why in violations_in_project(project.read_text(encoding="utf-8")):
+        problems.append((project, name, why))
     return problems
 
 
@@ -140,6 +176,15 @@ def self_test():
         failures.append("false alarm on Face ID")
     if not violations_in_package('.package(url: "https://github.com/x/y", from: "1.0.0")'):
         failures.append("remote package not caught")
+    if not violations_in_plist({"NSAppTransportSecurity": {"NSAllowsArbitraryLoads": True}}):
+        failures.append("App Transport Security exception not caught")
+    local = "packages:\n  KeptCore:\n    path: Packages/KeptCore\ntargets:\n  Kept:\n    type: application\n"
+    if violations_in_project(local):
+        failures.append("false alarm on a local XcodeGen package")
+    for remote in ("packages:\n  Lib:\n    url: https://github.com/x/y\n    from: 1.0.0\n",
+                   "packages:\n  Lib:\n    github: x/y\n    from: 1.0.0\n"):
+        if not violations_in_project(remote):
+            failures.append(f"remote XcodeGen package not caught: {remote.splitlines()[2]}")
     for f in failures:
         print(f"::error::self-test: {f}")
     if failures:

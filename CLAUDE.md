@@ -17,7 +17,7 @@ Anything below uploads a build or changes something live. Check this list before
 
 | Trigger | What it does | Go-ahead needed |
 |---|---|---|
-| Running `.github/workflows/testflight.yml` (manual run only, `workflow_dispatch`) | Runs the privacy guard, generates the project, archives the iPhone app, signs it with the saved Apple Development certificate (secret `BUILD_CERT_P12`; fails rather than create a new one) and uploads it to TestFlight for bundle `com.grahamdeno.kept`. Does not submit for review | Test build only |
+| Running `.github/workflows/testflight.yml` (manual run only, `workflow_dispatch`, with input `expected_sha`) | Stops unless the commit is the one named in Graham's test build go, then runs the privacy guard, generates the project, archives the iPhone app, signs it with the saved Apple Development certificate (secret `BUILD_CERT_P12`; fails rather than create a new one) and uploads it to TestFlight for bundle `com.grahamdeno.kept`. Does not submit for review | Test build only |
 
 Everything not listed here uploads and deploys nothing. If you find a trigger that isn't listed, stop and add it.
 

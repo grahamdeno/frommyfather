@@ -23,6 +23,8 @@ enum Copy {
         static let emptyReturn = "Your notes will start coming back to you tomorrow."
         static func returnedHeading(_ relative: String) -> String { "From you, \(relative)" }
         static let privateLocked = "A private note came back. Unlock to read it."
+        static let privateWaiting = "Only notes For them come back on their own. Unlock to have a private one come back."
+        static let dismiss = "OK"
     }
 
     enum Write {
@@ -34,8 +36,10 @@ enum Copy {
         static let cancel = "Cancel"
         static let forThem = "For them"
         static let privateLabel = "Private"
+        static let audienceLabel = "Who this note is for"
         static let audienceHint = "For them is saved for your family. Private stays locked on this phone."
         static let freePlaceholder = "Write to yourself."
+        static let promptPlaceholder = "Write here."
     }
 
     enum Notes {
@@ -53,6 +57,7 @@ enum Copy {
     enum Private {
         static let reason = "Unlock your private notes."
         static let cancel = "Not now"
+        static let noPasscode = "Set a passcode for this phone in the Settings app to unlock private notes."
     }
 
     enum Family {
@@ -60,10 +65,11 @@ enum Copy {
         static let lead = "Your notes marked For them are copied, as plain text, to a folder your family can open without this app."
         static let whereHeading = "Where they are"
         static let whereBody = "In the Files app, under iCloud Drive, in the folder named Kept. There is one file for each year, and a file called Read this first."
+        static let whereBodyLocal = "Right now they are only on this phone, in the Files app under On My iPhone, in the folder named Kept. Turn on iCloud Drive so they reach your iCloud account, where your family can get them."
         static let legacyHeading = "How your family gets them"
         static let legacyBody = "Add a Legacy Contact in the Settings app: tap your name, then Sign-In & Security, then Legacy Contact. After your death, that person can ask Apple for access to your iCloud data, including this folder. Keep a copy of the access key with your will or estate papers."
         static let privateHeading = "What stays private"
-        static let privateBody = "Notes marked Private are never copied to the folder. Their key is kept in your iCloud Keychain, which Legacy Contacts cannot open."
+        static let privateBody = "Notes marked Private are not copied to the folder, and a note you change to Private leaves it at the next copy. Their key is kept in your iCloud Keychain, which Legacy Contacts cannot open."
         static let printHeading = "A copy they can hold"
         static let printBody = "The yearly files can be printed or kept on a drive with your papers. Plain text will still open decades from now."
         static let statusHeading = "Last copied"
@@ -73,13 +79,17 @@ enum Copy {
         static func copied(_ when: String) -> String { "Copied to iCloud Drive \(when)." }
         static func copiedLocal(_ when: String) -> String { "Copied \(when), but only to this phone. iCloud Drive is off, so your family could not reach these files. Turn on iCloud Drive in Settings." }
         static func failed(_ when: String) -> String { "The last copy failed \(when). Your notes are safe in the app. Tap Copy now to try again." }
+        static let otherNotebook = "The Kept folder in iCloud Drive holds notes from an earlier Kept notebook, perhaps from before the app was reinstalled. Kept will not change or remove them, so nothing new is being copied. Your notes are safe in the app. Contact support to keep both."
     }
 
     enum Errors {
         static let cannotRead = "Kept could not read your notebook. Nothing has been changed. Restart the app, and if this stays, contact support."
         static let newerSchema = "Your notebook was saved by a newer version of Kept. Update the app to read it. Nothing has been changed."
-        static let cannotSave = "That note could not be saved. Try again."
+        static let cannotSave = "That note could not be saved. Your writing is still here. Try Save again."
         static let cannotSeal = "That private note could not be locked, so it was not saved. Check that iCloud Keychain is on, then try again."
+        static let keyWaiting = "The key for your private notes hasn't arrived from iCloud Keychain yet, so this private note was not saved. Check that iCloud Keychain is on, then try again in a few minutes. Notes For them can still be saved."
+        static let keyMismatch = "This phone has a different key from the one your private notes were locked with, so this private note was not saved. Nothing was changed. Check that you are signed in to the same Apple Account with iCloud Keychain on."
+        static let recovered = "Your notebook file could not be read, so Kept opened the copy saved just before it. The most recent change may be missing."
         static let ok = "OK"
     }
 }

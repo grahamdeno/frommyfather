@@ -33,7 +33,7 @@ struct WriteView: View {
                                 Text(label).font(Theme.label).foregroundStyle(Theme.muted)
                             }
                             TextField(
-                                parts[index].label ?? Copy.Write.freePlaceholder,
+                                parts[index].label == nil ? Copy.Write.freePlaceholder : Copy.Write.promptPlaceholder,
                                 text: $parts[index].text,
                                 axis: .vertical
                             )
@@ -45,13 +45,20 @@ struct WriteView: View {
                         }
                     }
                     VStack(alignment: .leading, spacing: 8) {
-                        Picker(Copy.Write.forThem, selection: $audience) {
+                        Picker(Copy.Write.audienceLabel, selection: $audience) {
                             Text(Copy.Write.forThem).tag(Audience.forThem)
                             Text(Copy.Write.privateLabel).tag(Audience.private)
                         }
                         .pickerStyle(.segmented)
                         .frame(minHeight: Theme.minTarget)
+                        .accessibilityLabel(Copy.Write.audienceLabel)
                         Text(Copy.Write.audienceHint).font(Theme.label).foregroundStyle(Theme.muted)
+                    }
+                    if let error = store.saveError {
+                        Text(error)
+                            .font(Theme.label)
+                            .foregroundStyle(Theme.accent)
+                            .accessibilityAddTraits(.updatesFrequently)
                     }
                 }
                 .padding(Theme.pad)
@@ -70,6 +77,10 @@ struct WriteView: View {
                 }
             }
             .onAppear(perform: prepare)
+            .onChange(of: store.privateUnlocked) { _, unlocked in
+                // An open edit of a private note closes when private notes lock (the app went to the background).
+                if !unlocked, editing?.audience == .private { dismiss() }
+            }
         }
         .interactiveDismissDisabled(!Note.isBlank(parts))
     }
@@ -77,6 +88,7 @@ struct WriteView: View {
     private func prepare() {
         guard !prepared else { return }
         prepared = true
+        store.clearSaveError()
         if let editing, let existing = store.parts(of: editing) {
             parts = existing
             audience = editing.audience

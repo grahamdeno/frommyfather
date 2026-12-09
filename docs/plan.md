@@ -89,6 +89,9 @@ The full deck is `App/Copy.swift`. Key strings:
 
 | Date | Decision | Why |
 |---|---|---|
+| 9 Dec 2026 | Stored format adds `notebookID`, `keyFingerprint` and each note's `timeZoneID`, before any note exists | Fable review 1: protects the family copy after a reinstall, prevents a second key, keeps the writer's own dates |
+| 9 Dec 2026 | Only For them notes come back on their own; a private note can come back after unlocking | Private text never shows unasked |
+| 9 Dec 2026 | Private notes can't be selected or copied; For them notes can | Universal Clipboard would carry private text to other devices |
 | 9 Dec 2026 | Submit to the App Store only after 30 days of Graham's own use | Tests the legacy promise and the habit before others rely on it |
 | 9 Dec 2026 | Build now, before Scales 1.0 is out | Graham's call; Fable leaned toward after Scales |
 | 9 Dec 2026 | Private notes: key in synced iCloud Keychain, unlocked with Face ID or passcode | Survives a phone upgrade; Legacy Contacts can't reach iCloud Keychain |

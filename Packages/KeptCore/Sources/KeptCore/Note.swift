@@ -40,6 +40,8 @@ public struct Note: Codable, Identifiable, Equatable, Sendable {
     public var bookID: UUID?
     public var replyTo: UUID?
     public var lastReturnedAt: Date?
+    /// The time zone the note was written in, so the family copy shows the writer's own date and time.
+    public var timeZoneID: String?
 
     public init(
         id: UUID = UUID(),
@@ -51,7 +53,8 @@ public struct Note: Codable, Identifiable, Equatable, Sendable {
         sealed: Data? = nil,
         bookID: UUID? = nil,
         replyTo: UUID? = nil,
-        lastReturnedAt: Date? = nil
+        lastReturnedAt: Date? = nil,
+        timeZoneID: String? = nil
     ) {
         self.id = id
         self.createdAt = createdAt
@@ -63,6 +66,12 @@ public struct Note: Codable, Identifiable, Equatable, Sendable {
         self.bookID = bookID
         self.replyTo = replyTo
         self.lastReturnedAt = lastReturnedAt
+        self.timeZoneID = timeZoneID
+    }
+
+    /// Dates are kept to the whole second, so what is in memory matches what is on disk.
+    public static func wholeSecond(_ date: Date) -> Date {
+        Date(timeIntervalSince1970: date.timeIntervalSince1970.rounded(.down))
     }
 
     /// True when no part has any visible text.
@@ -72,16 +81,32 @@ public struct Note: Codable, Identifiable, Equatable, Sendable {
 }
 
 /// The whole notebook as stored on disk. `schemaVersion` lets later versions read older files.
+///
+/// `notebookID` ties the family folder to this notebook, so a fresh install never overwrites or removes the files an
+/// earlier notebook left there. `keyFingerprint` records which Keychain key sealed the private notes, so a new key
+/// is never made while sealed notes exist.
 public struct Notebook: Codable, Equatable, Sendable {
     public static let currentSchemaVersion = 1
 
     public var schemaVersion: Int
+    public var notebookID: UUID?
     public var notes: [Note]
     public var familyName: String?
+    public var keyFingerprint: String?
 
-    public init(schemaVersion: Int = Notebook.currentSchemaVersion, notes: [Note] = [], familyName: String? = nil) {
+    public init(
+        schemaVersion: Int = Notebook.currentSchemaVersion,
+        notebookID: UUID? = nil,
+        notes: [Note] = [],
+        familyName: String? = nil,
+        keyFingerprint: String? = nil
+    ) {
         self.schemaVersion = schemaVersion
+        self.notebookID = notebookID
         self.notes = notes
         self.familyName = familyName
+        self.keyFingerprint = keyFingerprint
     }
+
+    public var hasSealedNotes: Bool { notes.contains { $0.audience == .private } }
 }
