@@ -1,0 +1,117 @@
+import Foundation
+
+/// Who a note is for. `forThem` notes are exported for the family; `private` notes never leave the app,
+/// and their text is stored encrypted with a key kept in the synced iCloud Keychain.
+public enum Audience: String, Codable, Sendable, CaseIterable {
+    case forThem
+    case `private`
+}
+
+/// The layout a note was written in.
+public enum NoteKind: String, Codable, Sendable, CaseIterable {
+    case free
+    case morning
+    case evening
+}
+
+/// One labelled piece of a note. A free note has one part with no label; a morning or evening note has one part
+/// per prompt, in order.
+public struct NotePart: Codable, Equatable, Sendable {
+    public var label: String?
+    public var text: String
+
+    public init(label: String? = nil, text: String) {
+        self.label = label
+        self.text = text
+    }
+}
+
+/// A note as the app stores it. For a `private` note, `parts` is empty and `sealed` holds the encrypted parts.
+///
+/// `bookID` and `replyTo` are unused in 1.0. They exist so Books and dated replies (1.1) need no data migration.
+public struct Note: Codable, Identifiable, Equatable, Sendable {
+    public var id: UUID
+    public var createdAt: Date
+    public var editedAt: Date?
+    public var kind: NoteKind
+    public var audience: Audience
+    public var parts: [NotePart]
+    public var sealed: Data?
+    public var bookID: UUID?
+    public var replyTo: UUID?
+    public var lastReturnedAt: Date?
+    /// The time zone the note was written in, so the family copy shows the writer's own date and time.
+    public var timeZoneID: String?
+
+    public init(
+        id: UUID = UUID(),
+        createdAt: Date,
+        editedAt: Date? = nil,
+        kind: NoteKind,
+        audience: Audience,
+        parts: [NotePart],
+        sealed: Data? = nil,
+        bookID: UUID? = nil,
+        replyTo: UUID? = nil,
+        lastReturnedAt: Date? = nil,
+        timeZoneID: String? = nil
+    ) {
+        self.id = id
+        self.createdAt = createdAt
+        self.editedAt = editedAt
+        self.kind = kind
+        self.audience = audience
+        self.parts = parts
+        self.sealed = sealed
+        self.bookID = bookID
+        self.replyTo = replyTo
+        self.lastReturnedAt = lastReturnedAt
+        self.timeZoneID = timeZoneID
+    }
+
+    /// Dates are kept to the whole second, so what is in memory matches what is on disk.
+    public static func wholeSecond(_ date: Date) -> Date {
+        Date(timeIntervalSince1970: date.timeIntervalSince1970.rounded(.down))
+    }
+
+    /// True when no part has any visible text.
+    public static func isBlank(_ parts: [NotePart]) -> Bool {
+        parts.allSatisfy { $0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    }
+}
+
+/// The whole notebook as stored on disk. `schemaVersion` lets later versions read older files.
+///
+/// `notebookID` ties the family folder to this notebook, so a fresh install never overwrites or removes the files an
+/// earlier notebook left there. `keyFingerprint` records which Keychain key sealed the private notes, so a new key
+/// is never made while sealed notes exist.
+public struct Notebook: Codable, Equatable, Sendable {
+    public static let currentSchemaVersion = 1
+
+    public var schemaVersion: Int
+    public var notebookID: UUID?
+    public var notes: [Note]
+    public var familyName: String?
+    public var keyFingerprint: String?
+    /// A subfolder of the family folder, used when the top folder belongs to an earlier notebook and the person
+    /// chose to keep both. Nil means the top of the From My Father folder.
+    public var familyFolderName: String?
+
+    public init(
+        schemaVersion: Int = Notebook.currentSchemaVersion,
+        notebookID: UUID? = nil,
+        notes: [Note] = [],
+        familyName: String? = nil,
+        keyFingerprint: String? = nil,
+        familyFolderName: String? = nil
+    ) {
+        self.schemaVersion = schemaVersion
+        self.notebookID = notebookID
+        self.notes = notes
+        self.familyName = familyName
+        self.keyFingerprint = keyFingerprint
+        self.familyFolderName = familyFolderName
+    }
+
+    public var hasSealedNotes: Bool { notes.contains { $0.audience == .private } }
+}

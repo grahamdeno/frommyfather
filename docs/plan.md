@@ -1,0 +1,113 @@
+# From My Father: product plan
+
+## Start here
+
+- **What it is:** a private iPhone notebook you write to yourself, kept as plain text for your family.
+- **Where things stand:** Stage 4, first build written, 9 Dec 2026. Waiting on Grok's setup and the first CI run.
+- **Claude project:** "App | From My Father". Chats: From My Father Product, From My Father Build, From My Father Review, From My Father Grok.
+- **Read next:** Decision log, then Next steps.
+
+## Concept
+
+- **Problem:** a person wants to think clearly day to day, and wants the people who come after them to understand
+  how they thought at different times of life. Diaries record events. Memories fade. Thinking is rarely written down.
+- **Who:** Graham first, a parent who wants five children to have his thinking. Then parents in midlife who want to
+  leave thinking rather than photos, then Stoic readers who find wellness journals too much.
+- **Today they:** keep nothing, or use a general diary (Day One, Apple Journal) or a wellness journal (stoic.).
+- **What exists:** stoic. (wellness bundle, subscriptions), Day One (general diary, subscription), Apple Journal
+  (events and memories, streaks), legacy apps such as Airloom Journal, From, Mama, My Heartspace and AfterLife (about
+  the child's life, or need an account, a server and someone to confirm a death).
+  **From My Father's difference:** principles written to yourself and reread, handed on in plain files that need no app,
+  account or company.
+- **Core loop:** open the app, and a past note comes back; write a morning or evening note, or a free note; mark it
+  For them or Private; the family copy updates itself.
+
+## User journey
+
+1. **First run:** one screen explains For them and Private, asks for the name the family should see, and Start.
+2. **First useful moment:** the first morning or evening note, saved in under a minute.
+3. **Everyday:** each visit, one past note comes back from before today. Write, or close the app.
+4. **After time away:** nothing to catch up on, no counts. The note that comes back is the one longest unseen.
+5. **For the family:** one page says where the files are, how a Legacy Contact reaches them, what stays private, and
+   when the last copy succeeded.
+
+## 1.0 scope (frozen 9 Dec 2026)
+
+| In 1.0 | Why |
+|---|---|
+| 1. Write a note with a date and a For them or Private flag | The record itself |
+| 2. Morning and evening layouts (fixed prompts; evening ends with Tomorrow) | The Stoic practice, short and distanced |
+| 3. A past note comes back on each visit | Rereading is the point of the notebook |
+| 4. Private notes sealed, unlocked with Face ID or passcode | Honesty needs a private place |
+| 5. For them notes copied as plain text to the app's iCloud Drive folder, with the last copy's status shown | The legacy promise |
+| 6. One page on how the family gets the notes | A legacy nobody can find is no legacy |
+
+| Out of 1.0 | Why |
+|---|---|
+| Books, Book One, dated replies, Keep | 1.1. The data format already holds `bookID` and `replyTo` |
+| PDF, HTML book, print-ready PDF | 1.1 or later; plain text first |
+| Letters to one child | One shared folder means every child could read them; needs its own design |
+| Widget, Watch, iPad, voice notes, AI | Not needed to prove the practice |
+
+## Platform check
+
+- **Apple features:** iCloud Drive (iCloud Documents) container `iCloud.com.grahamdeno.frommyfather`; Keychain with
+  iCloud sync; LocalAuthentication; CryptoKit. **Permissions:** Face ID ("From My Father uses Face ID to unlock your private
+  notes.").
+- **Leaves the phone:** only the family copy (For them notes as plain text) in the person's own iCloud Drive, and the
+  private-note key in their iCloud Keychain. No server of ours. **Running costs:** none at any number of users.
+- **Review risks:** 5.1.1 (privacy): no data collected, App Privacy "Data Not Collected". 2.1 (completeness): the
+  reviewer needs no account. 4.2 (minimum functionality): the family copy and returns make it more than a text box.
+- **Open technical question:** whether `url(forUbiquityContainerIdentifier:)` shows the From My Father folder in Files on first
+  install without a restart. Checked on device in the first test build.
+
+## Copy deck
+
+The full deck is `App/Copy.swift`. Key strings:
+
+| Where | Text |
+|---|---|
+| App Store name | From My Father |
+| Welcome lead | A notebook you write to yourself. |
+| Audience | For them / Private |
+| Audience hint | For them is saved for your family. Private stays locked on this phone. |
+| Evening prompts | Where did you go wrong today? / What did you do well? / What did you leave undone? / Tomorrow: |
+| Morning prompt | What is ahead of you today, and how do you mean to meet it? |
+| Empty return | Your notes will start coming back to you tomorrow. |
+| Copy failed | The last copy failed [when]. Your notes are safe in the app. Tap Copy now to try again. |
+
+## Approved defaults
+
+| Setting | Default | Why |
+|---|---|---|
+| New note audience | For them | A private default leaves the legacy empty unless every note is changed. Revisit after 30 days |
+| Private key | Synced iCloud Keychain | Survives a new phone; closed to Legacy Contacts |
+| Reminders | None | No pull, no guilt |
+| Family copy | After every save (2 s later) and when the app goes to the background | The copy can't fall behind |
+
+## Decision log
+
+| Date | Decision | Why |
+|---|---|---|
+| 9 Dec 2026 | Private-note key stored per notebook in the Keychain; "Keep both" copies a new notebook into its own folder when the family folder belongs to an earlier one (`familyFolderName`) | Fable review 2: two notebooks on one Apple Account can't collide; a reinstall is never stuck |
+| 9 Dec 2026 | Stored format adds `notebookID`, `keyFingerprint` and each note's `timeZoneID`, before any note exists | Fable review 1: protects the family copy after a reinstall, prevents a second key, keeps the writer's own dates |
+| 9 Dec 2026 | Only For them notes come back on their own; a private note can come back after unlocking | Private text never shows unasked |
+| 9 Dec 2026 | Private notes can't be selected or copied; For them notes can | Universal Clipboard would carry private text to other devices |
+| 9 Dec 2026 | Submit to the App Store only after 30 days of Graham's own use | Tests the legacy promise and the habit before others rely on it |
+| 9 Dec 2026 | Build now, before Scales 1.0 is out | Graham's call; Fable leaned toward after Scales |
+| 9 Dec 2026 | Private notes: key in synced iCloud Keychain, unlocked with Face ID or passcode | Survives a phone upgrade; Legacy Contacts can't reach iCloud Keychain |
+| 9 Dec 2026 | 1.0 frozen at Fable's six items | Smallest version that keeps the legacy promise |
+| 9 Dec 2026 | Free 1.0, no purchases, no Product IDs | No running costs; Product IDs are permanent |
+| 9 Dec 2026 | Repo public | No server or personal data in the repo; free Mac minutes |
+| 9 Dec 2026 | Name: From My Father; bundle `com.grahamdeno.frommyfather` (Kept was not available) | Says who the notebook is from and who it is for |
+| 9 Dec 2026 | Fable go or no-go: go, with a smaller 1.0 | Stage 0 review |
+| 9 Dec 2026 | A separate app from Scales | Scales weighs one thought; From My Father is the record of thinking |
+
+## Next steps
+
+- [ ] Grok: name check, repo, identifiers, App Store Connect record, secrets (Grok).
+- [ ] Push the first branch and open the PR; CI compiles and tests on a Mac for the first time (Opus).
+- [ ] Independent review of the build, focused on sealing, export and data safety (Fable).
+- [ ] App icon options on the canvas; Graham picks (Opus).
+- [ ] First test build on Graham's test build go (Graham, then Opus starts the workflow).
+- [ ] 30 days of real use, then Stages 5 and 6 (Graham, Opus).

@@ -1,0 +1,20 @@
+# From My Father: what to test (first build)
+
+1. First run: enter your name, tap Start.
+2. Write a Morning note, For them. Save.
+3. Write an Evening note, Private. Save. Open All notes: it shows as Private note until you unlock.
+4. Open For your family. It should say "Copied to iCloud Drive" within a few seconds.
+5. In the Files app, open iCloud Drive, then From My Father. Check that "Read this first.txt" and "Notes 2026.txt" are there,
+   that the morning note is in it, and that the private note is not.
+6. Tomorrow: open the app. A past note should come back at the top.
+
+Report: anything that looked wrong, any step that took more than one try, and whether the From My Father folder appeared in Files.
+
+## Device checks the code relies on (Graham, first test build)
+
+7. The home screen label: is "From My Father" cut off? If it is, say so (the name under the icon can be shorter than the store name).
+8. Turn iCloud Drive off for From My Father, write a note: For your family should say the copy is only on this phone, and Home shows a line. Turn it back on: the next copy goes to iCloud Drive and the On My iPhone copy disappears.
+9. Delete the app and install it again from TestFlight. Start, write a note. The For your family page should say "Checking" or offer Keep both, and the earlier "Notes 2026.txt" in iCloud Drive must be unchanged. Tap Keep both: a "Notebook from [month year]" folder appears inside From My Father with the new note.
+10. Repeat check 9 with the phone in airplane mode until after Start: the family page should stay at Checking, never Copied, until the phone is back online.
+11. Reinstall a second time in the same month and tap Keep both: expect it may take two taps, ending in a "Notebook from [month year] 2" folder.
+12. In Files, confirm the hidden marker reached iCloud: after the first copy, Copy now on the next visit says Copied, not Checking.
