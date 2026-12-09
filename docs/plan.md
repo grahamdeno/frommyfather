@@ -99,7 +99,7 @@ The full deck is `App/Copy.swift`. Key strings:
 | 9 Dec 2026 | 1.0 frozen at Fable's six items | Smallest version that keeps the legacy promise |
 | 9 Dec 2026 | Free 1.0, no purchases, no Product IDs | No running costs; Product IDs are permanent |
 | 9 Dec 2026 | Repo public | No server or personal data in the repo; free Mac minutes |
-| 9 Dec 2026 | Name: From My Father; bundle `com.grahamdeno.frommyfather` (From My Father was not available) | Says who the notebook is from and who it is for |
+| 9 Dec 2026 | Name: From My Father; bundle `com.grahamdeno.frommyfather` (Kept was not available) | Says who the notebook is from and who it is for |
 | 9 Dec 2026 | Fable go or no-go: go, with a smaller 1.0 | Stage 0 review |
 | 9 Dec 2026 | A separate app from Scales | Scales weighs one thought; From My Father is the record of thinking |
 

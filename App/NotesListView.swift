@@ -90,6 +90,13 @@ struct NoteDetailView: View {
                         if let error = store.saveError {
                             Text(error).font(Theme.label).foregroundStyle(Theme.accent)
                         }
+                    } else if store.privateUnlocked {
+                        // Unlocked but unreadable (its key isn't on this phone): it can still be deleted.
+                        Text(Copy.Notes.cannotOpen).font(Theme.reading).foregroundStyle(Theme.muted)
+                        WordButton(title: Copy.Notes.delete) { confirmDelete = true }
+                        if let error = store.saveError {
+                            Text(error).font(Theme.label).foregroundStyle(Theme.accent)
+                        }
                     } else {
                         UnlockButton()
                     }

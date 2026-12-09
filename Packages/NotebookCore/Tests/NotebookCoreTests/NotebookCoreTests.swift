@@ -223,6 +223,16 @@ final class NotebookCoreTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: url.path))
     }
 
+    func testMissingMainFileLoadsTheSecondCopy() throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).appendingPathComponent("notebook.json")
+        let nb = Notebook(notes: [note("kept safe", date(2026, 12, 8))])
+        try NotebookFile.save(nb, to: url)
+        try FileManager.default.removeItem(at: url)
+        let loaded = try NotebookFile.loadWithFallback(from: url)
+        XCTAssertTrue(loaded.recovered)
+        XCTAssertEqual(loaded.notebook, nb)
+    }
+
     func testDeletedNoteLeavesBothCopies() throws {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).appendingPathComponent("notebook.json")
         try NotebookFile.save(Notebook(notes: [note("gone soon", date(2026, 12, 8))]), to: url)
@@ -252,8 +262,8 @@ final class NotebookCoreTests: XCTestCase {
         XCTAssertEqual(FolderOwnership.decide(me: me, markerOwner: nil, names: nil), .checking)
         XCTAssertEqual(FolderOwnership.decide(me: me, markerOwner: nil, names: []), .write)
         XCTAssertEqual(FolderOwnership.decide(me: me, markerOwner: nil, names: ["Read this first.txt"]), .write)
-        XCTAssertEqual(FolderOwnership.decide(me: me, markerOwner: nil, names: ["Notes 2026.txt"]), .otherNotebook)
-        XCTAssertEqual(FolderOwnership.decide(me: me, markerOwner: nil, names: [".Notes 2026.txt.icloud"]), .otherNotebook)
+        XCTAssertEqual(FolderOwnership.decide(me: me, markerOwner: nil, names: ["Notes 2026.txt"]), .checking)
+        XCTAssertEqual(FolderOwnership.decide(me: me, markerOwner: nil, names: [".Notes 2026.txt.icloud"]), .checking)
         XCTAssertEqual(FolderOwnership.decide(me: me, markerOwner: nil, names: [".frommyfather-notebook"]), .checking)
         XCTAssertEqual(FolderOwnership.decide(me: me, markerOwner: nil, names: ["..frommyfather-notebook.icloud"]), .checking)
     }

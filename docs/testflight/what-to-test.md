@@ -9,3 +9,9 @@
 6. Tomorrow: open the app. A past note should come back at the top.
 
 Report: anything that looked wrong, any step that took more than one try, and whether the From My Father folder appeared in Files.
+
+## Device checks the code relies on (Graham, first test build)
+
+7. The home screen label: is "From My Father" cut off? If it is, say so (the name under the icon can be shorter than the store name).
+8. Turn iCloud Drive off for From My Father, write a note: For your family should say the copy is only on this phone, and Home shows a line. Turn it back on: the next copy goes to iCloud Drive and the On My iPhone copy disappears.
+9. Delete the app and install it again from TestFlight. Start, write a note. The For your family page should say "Checking" or offer Keep both, and the earlier "Notes 2026.txt" in iCloud Drive must be unchanged. Tap Keep both: a "Notebook from [month year]" folder appears inside From My Father with the new note.

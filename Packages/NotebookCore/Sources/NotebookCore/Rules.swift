@@ -41,7 +41,9 @@ public enum FolderOwnership {
             // A marker exists but couldn't be read yet (still in iCloud). Wait for it.
             return .checking
         }
-        if names.contains(where: isYearFile) { return .otherNotebook }
+        // Every version writes a marker with its year files, so year files with no marker known means the marker
+        // hasn't been listed or downloaded yet. Wait rather than call it another notebook's folder.
+        if names.contains(where: isYearFile) { return .checking }
         return .write
     }
 }

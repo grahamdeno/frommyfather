@@ -72,7 +72,11 @@ final class NotebookStore {
         do {
             let loaded = try NotebookFile.loadWithFallback(from: fileURL)
             notebook = loaded.notebook
-            if loaded.recovered { notice = Copy.Errors.recovered }
+            if loaded.recovered {
+                notice = Copy.Errors.recovered
+                // Write the recovered notebook back at once, so the main file exists again.
+                if (try? NotebookFile.save(notebook, to: fileURL)) == nil { loadError = Copy.Errors.cannotRead }
+            }
         } catch NotebookFileError.newerSchema {
             loadError = Copy.Errors.newerSchema
         } catch {
@@ -324,7 +328,10 @@ final class NotebookStore {
     private func runCopy() async {
         guard loadError == nil, let id = notebook.notebookID else { return }
         if iCloudNames == nil {
-            iCloudNames = await ICloudListing.names(in: notebook.familyFolderName)
+            // iOS needs the container opened (off the main thread) before it can be listed.
+            if await copier.openContainer() {
+                iCloudNames = await ICloudListing.names(in: notebook.familyFolderName)
+            }
         }
         let files = FamilyExport.files(for: notebook)
         let result = await copier.write(files, notebookID: id, subfolder: notebook.familyFolderName, iCloudNames: iCloudNames)
@@ -337,7 +344,12 @@ final class NotebookStore {
     /// When the family folder belongs to an earlier notebook: keep those files untouched and copy this notebook into
     /// its own folder inside the app's folder, named for the month it started.
     func keepBothFolders(now: Date = Date()) async {
-        let name = "Notebook from " + now.formatted(.dateTime.month(.wide).year())
+        var name = "Notebook from " + now.formatted(.dateTime.month(.wide).year())
+        if let current = notebook.familyFolderName, current.hasPrefix(name) {
+            // Keep both again in the same month: the next free name.
+            let number = Int(current.dropFirst(name.count).trimmingCharacters(in: .whitespaces)) ?? 1
+            name += " \(number + 1)"
+        }
         notebook.familyFolderName = name
         iCloudNames = nil
         guard persist() else {

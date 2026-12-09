@@ -53,13 +53,14 @@ enum Copy {
         static let delete = "Delete"
         static let deleteConfirm = "Delete this note? It can't be brought back."
         static let edited = "Edited"
+        static let cannotOpen = "This private note can't be opened on this phone. Its key isn't here."
     }
 
     enum Private {
         static let reason = "Unlock your private notes."
         static let cancel = "Not now"
         static let noPasscode = "Set a passcode for this phone in the Settings app to unlock private notes."
-        static let keyMissing = "Your private notes can't be opened on this phone yet. Their key comes from iCloud Keychain: check that it is on in Settings, under your name, then iCloud. It can take a few minutes to arrive."
+        static let keyMissing = "Your private notes can't be opened on this phone yet. Their key comes from iCloud Keychain: check that it is on in Settings, under your name, then iCloud. It can take a while to arrive after iCloud Keychain is turned on."
     }
 
     enum Family {
@@ -84,8 +85,8 @@ enum Copy {
         static let otherNotebook = "The From My Father folder in iCloud Drive holds notes from an earlier notebook, perhaps from before the app was reinstalled. They won't be changed or removed, so nothing new is being copied yet. Your notes are safe in the app."
         static let keepBoth = "Keep both"
         static let keepBothHint = "The earlier files stay exactly as they are. This notebook is copied into its own folder inside From My Father."
-        static let checking = "Checking the From My Father folder in iCloud Drive before the first copy. This can take a minute after installing. Tap Copy now to check again."
-        static func folderName(_ name: String) -> String { "This notebook is copied into the folder \(name), inside From My Father." }
+        static let checking = "Checking the From My Father folder in iCloud Drive before the first copy. This can take a minute after installing. Tap Copy now to check again. If it stays like this, Keep both copies this notebook into a folder of its own."
+        static func folderName(_ name: String) -> String { "This notebook is copied into the folder named \u{201C}\(name)\u{201D}, inside the From My Father folder." }
     }
 
     enum Errors {
@@ -93,7 +94,7 @@ enum Copy {
         static let newerSchema = "Your notebook was saved by a newer version of From My Father. Update the app to read it. Nothing has been changed."
         static let cannotSave = "That note could not be saved. Your writing is still here. Try Save again."
         static let cannotSeal = "That private note could not be locked, so it was not saved. Check that iCloud Keychain is on, then try again."
-        static let keyWaiting = "The key for your private notes isn't on this phone, so this private note was not saved. It comes from iCloud Keychain: check that it is on in Settings, under your name, then iCloud. It can take a few minutes to arrive. Notes For them can still be saved."
+        static let keyWaiting = "The key for your private notes isn't on this phone, so this private note was not saved. It comes from iCloud Keychain: check that it is on in Settings, under your name, then iCloud. It can take a while to arrive after iCloud Keychain is turned on. Notes For them can still be saved."
         static let keyMismatch = "This phone has a different key from the one your private notes were locked with, so this private note was not saved. Nothing was changed. Check that you are signed in to the same Apple Account with iCloud Keychain on."
         static let cannotDelete = "That note could not be deleted. Nothing was changed. Try again."
         static let recovered = "Your notebook file could not be read, so From My Father opened the copy saved just before it. The most recent change may be missing."

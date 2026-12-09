@@ -42,7 +42,7 @@ struct FamilyView: View {
                         }
                     }
                     .disabled(copying)
-                    if store.lastExport?.problem == .otherNotebook {
+                    if store.lastExport?.problem == .otherNotebook || store.lastExport?.problem == .checking {
                         WordButton(title: Copy.Family.keepBoth, prominent: true) {
                             copying = true
                             Task {

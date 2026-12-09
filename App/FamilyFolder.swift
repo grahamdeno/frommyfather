@@ -141,6 +141,11 @@ enum FamilyFolder {
 
 /// Runs family copies off the main thread.
 actor FamilyCopier {
+    /// Opens the iCloud container. Returns false when iCloud Drive is off.
+    func openContainer() -> Bool {
+        FileManager.default.url(forUbiquityContainerIdentifier: FamilyFolder.containerID) != nil
+    }
+
     func write(_ files: [String: String], notebookID: UUID, subfolder: String?, iCloudNames: Set<String>?) -> FamilyFolder.Result {
         FamilyFolder.write(files, notebookID: notebookID, subfolder: subfolder, iCloudNames: iCloudNames)
     }

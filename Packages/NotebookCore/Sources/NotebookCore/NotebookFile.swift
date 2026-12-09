@@ -51,15 +51,21 @@ public enum NotebookFile {
     /// Loads the notebook. If it can't be read (and is not from a newer version), the unreadable file is moved
     /// aside, never deleted, and the second copy is loaded instead. Returns whether the second copy was used.
     public static func loadWithFallback(from url: URL, now: Date = Date()) throws -> (notebook: Notebook, recovered: Bool) {
+        let fm = FileManager.default
+        let previous = previousURL(for: url)
+        // Main file missing but a second copy exists (for example after a recovery that wasn't saved yet): use it,
+        // never start an empty notebook over it.
+        if !fm.fileExists(atPath: url.path), fm.fileExists(atPath: previous.path) {
+            return (try decode(Data(contentsOf: previous)), true)
+        }
         do {
             return (try load(from: url), false)
         } catch let error as NotebookFileError {
             throw error
         } catch {
-            let previous = previousURL(for: url)
-            guard FileManager.default.fileExists(atPath: previous.path) else { throw error }
+            guard fm.fileExists(atPath: previous.path) else { throw error }
             let recovered = try decode(Data(contentsOf: previous))
-            try FileManager.default.moveItem(at: url, to: damagedURL(for: url, at: now))
+            try fm.moveItem(at: url, to: damagedURL(for: url, at: now))
             return (recovered, true)
         }
     }

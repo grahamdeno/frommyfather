@@ -16,7 +16,8 @@ struct HomeView: View {
                             WordButton(title: Copy.Home.dismiss) { store.dismissNotice() }
                         }
                     }
-                    if let problem = store.lastExport?.problem, problem != .checking {
+                    if let last = store.lastExport,
+                       (last.problem != nil && last.problem != .checking) || (last.problem == nil && last.place == .onThisPhone) {
                         NavigationLink(value: Destination.family) {
                             Text(Copy.Home.familyProblem)
                                 .font(Theme.label)

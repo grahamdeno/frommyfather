@@ -73,15 +73,15 @@ def violations_in_plist(data):
 
 def violations_in_package(text):
     found = []
-    if re.search(r"\.package\s*\(\s*(url|id)\s*:", text):
+    if re.search(r"\.package\s*\([^)]*?\b(url|id)\s*:", text, re.S):
         found.append(("remote package", "no remote or registry Swift packages"))
     if re.search(r"\.binaryTarget\s*\(", text):
         found.append(("binary target", "no prebuilt binaries"))
     return found
 
 
-REMOTE_PROJECT_KEYS = re.compile(r"(?<![\w-])(url|github|from|exactVersion|minorVersion|majorVersion|minVersion|"
-                                 r"maxVersion|branch|revision|include)\s*:", re.I)
+REMOTE_PROJECT_KEYS = re.compile(r"(?:(?<![\w-])|[\"'?]\s*)[\"']?(url|github|from|exactVersion|minorVersion|majorVersion|"
+                                 r"minVersion|maxVersion|branch|revision|include)[\"']?\s*(?::|$)", re.I)
 
 
 def violations_in_project(text):
@@ -176,6 +176,10 @@ def self_test():
         failures.append("remote package not caught")
     if not violations_in_plist({"NSAppTransportSecurity": {"NSAllowsArbitraryLoads": True}}):
         failures.append("App Transport Security exception not caught")
+    if not violations_in_package('.package(name: "Lib", url: "https://github.com/x/y", from: "1.0.0")'):
+        failures.append("named remote package not caught")
+    if violations_in_package('.package(path: "../Local")'):
+        failures.append("false alarm on a local package")
     if not violations_in_package('.package(id: "scope.name", from: "1.0.0")'):
         failures.append("registry package not caught")
     if not violations_in_package('.binaryTarget(name: "X", url: "u", checksum: "c")'):
@@ -193,6 +197,8 @@ def self_test():
         "packages:\n  Lib: # remote\n    url: https://github.com/x/y\n",
         "\"packages\":\n  Lib:\n    github: x/y\n",
         "include:\n  - other.yml\n",
+        "packages:\n  Lib:\n    \"url\": https://github.com/x/y\n",
+        "packages:\n  Lib:\n    ? url\n    : https://github.com/x/y\n",
     ]
     for remote in remote_samples:
         if not violations_in_project(remote):
