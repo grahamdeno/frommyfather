@@ -88,10 +88,13 @@ struct AnswerView: View {
     }
 }
 
-/// The answers under a note, each dated, behind a thin rule.
+/// The answers under a note, each dated, behind a thin rule. With `editable`, each answer can be edited or deleted.
 struct AnswersList: View {
     @Environment(NotebookStore.self) private var store
     let note: Note
+    var editable = false
+    @State private var editingAnswer: Note?
+    @State private var deletingAnswer: Note?
 
     var body: some View {
         let answers = store.answers(to: note)
@@ -104,6 +107,12 @@ struct AnswersList: View {
                             .foregroundStyle(Theme.muted)
                         if let parts = store.parts(of: answer) {
                             NoteText(parts: parts, selectable: answer.audience == .forThem)
+                            if editable {
+                                ActionRow {
+                                    WordButton(title: Copy.Notes.edit) { editingAnswer = answer }
+                                    WordButton(title: Copy.Notes.delete) { deletingAnswer = answer }
+                                }
+                            }
                         } else {
                             Text(Copy.Notes.privateRow).font(Theme.reading).foregroundStyle(Theme.muted)
                         }
@@ -112,6 +121,17 @@ struct AnswersList: View {
             }
             .padding(.leading, 16)
             .overlay(alignment: .leading) { Theme.rule.frame(width: 2).accessibilityHidden(true) }
+            .sheet(item: $editingAnswer) { answer in WriteView(editing: answer) }
+            .confirmationDialog(
+                Copy.Answer.deleteConfirm,
+                isPresented: Binding(get: { deletingAnswer != nil }, set: { if !$0 { deletingAnswer = nil } }),
+                titleVisibility: .visible
+            ) {
+                Button(Copy.Notes.delete, role: .destructive) {
+                    if let answer = deletingAnswer { store.delete(answer.id) }
+                    deletingAnswer = nil
+                }
+            }
         }
     }
 }

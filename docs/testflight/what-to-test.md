@@ -18,3 +18,12 @@ Report: anything that looked wrong, any step that took more than one try, and wh
 10. Repeat check 9 with the phone in airplane mode until after Start: the family page should stay at Checking, never Copied, until the phone is back online.
 11. Reinstall a second time in the same month and tap Keep both: expect it may take two taps, ending in a "Notebook from [month year] 2" folder.
 12. In Files, confirm the hidden marker reached iCloud: after the first copy, Copy now on the next visit says Copied, not Checking.
+
+## Build 2 (writing revision)
+
+13. A long note that came back pushes "Write to yourself." down but it stays easy to reach.
+14. Typing a long note: when the title offer appears, the text doesn't jump away from the cursor.
+15. In a note several pages long, the cursor stays visible while typing.
+16. Opening a new note puts the cursor in the page straight away.
+17. At the largest text size (Settings, Accessibility, Display and Text Size), the Answer, Keep, Edit and Delete words wrap into a column instead of clipping.
+18. Make a note with an answer Private, then open the family folder: neither appears.

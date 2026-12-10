@@ -26,9 +26,9 @@ Source: `App/Theme.swift`, `App/Assets.xcassets`.
 
 - **WordButton:** a plain word, at least 44 pt tall, no box or fill. Prominent words are the accent color, others
   ink. VoiceOver reads the word.
+- **ActionRow:** word actions in a row that becomes a column at large text sizes.
 - **AudiencePicker:** For them and Private as two words; the chosen one is semibold, underlined in the accent.
 - **Tabs:** Today, Notes, Family as words along the bottom; the current one in ink and semibold.
-- **LinkRow:** a word and a chevron, 44 pt tall, for moving to another screen. The chevron is hidden from VoiceOver.
 - **NoteText:** each part's label in muted small type, its text in the reading serif; empty parts are not shown.
 
 ## Rules

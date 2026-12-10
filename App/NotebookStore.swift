@@ -63,7 +63,7 @@ final class NotebookStore {
     func privateNotesWaiting(now: Date = Date()) -> Bool {
         guard !privateUnlocked else { return false }
         let start = Calendar.current.startOfDay(for: now)
-        return notebook.notes.contains { $0.audience == .private && $0.createdAt < start }
+        return notebook.notes.contains { $0.audience == .private && !$0.isAnswer && $0.createdAt < start }
     }
 
     // MARK: Loading and saving
@@ -119,10 +119,7 @@ final class NotebookStore {
         return [NotePart(label: NotePart.titleLabel, text: title)] + parts
     }
 
-    private static func cleanTitle(_ title: String?) -> String? {
-        guard let trimmed = title?.trimmingCharacters(in: .whitespacesAndNewlines), !trimmed.isEmpty else { return nil }
-        return trimmed
-    }
+    private static func cleanTitle(_ title: String?) -> String? { Note.cleanTitle(title) }
 
     @discardableResult
     func add(
@@ -153,7 +150,7 @@ final class NotebookStore {
     /// Answers an earlier note. An answer to a private note is always private.
     @discardableResult
     func answer(_ original: Note, audience: Audience, text: String) -> Bool {
-        let chosen: Audience = original.audience == .private ? .private : audience
+        let chosen = notebook.forcedAudience(forAnswerTo: original.id) ?? audience
         return add(audience: chosen, parts: [NotePart(text: text)], replyTo: original.id)
     }
 
@@ -182,17 +179,22 @@ final class NotebookStore {
         guard let index = notebook.notes.firstIndex(where: { $0.id == id }), !Note.isBlank(parts) else { return false }
         var draft = notebook.notes[index]
         // An answer to a private note stays private.
-        if let parentID = draft.replyTo, notebook.notes.first(where: { $0.id == parentID })?.audience == .private {
-            draft.audience = .private
-        } else {
-            draft.audience = audience
-        }
+        draft.audience = notebook.forcedAudience(forAnswerTo: draft.replyTo) ?? audience
         draft.parts = parts
-        draft.title = Self.cleanTitle(title)
+        draft.title = draft.isAnswer ? nil : Self.cleanTitle(title)
         draft.editedAt = Note.wholeSecond(Date())
-        return commit(text: Self.openedForm(title: title, parts: parts)) { notebook in
+        return commit(text: Self.openedForm(title: draft.title, parts: parts)) { notebook in
             let stored = try self.prepare(draft, notebook: &notebook)
             notebook.notes[index] = stored
+            // A note that becomes private seals its For them answers in the same save, so none stays readable.
+            if stored.audience == .private {
+                for answer in notebook.openAnswers(to: stored.id) {
+                    guard let answerIndex = notebook.notes.firstIndex(where: { $0.id == answer.id }) else { continue }
+                    var sealedAnswer = answer
+                    sealedAnswer.audience = .private
+                    notebook.notes[answerIndex] = try self.prepare(sealedAnswer, notebook: &notebook)
+                }
+            }
             return stored.id
         }
     }
@@ -202,7 +204,7 @@ final class NotebookStore {
     func delete(_ id: UUID) -> Bool {
         let before = notebook
         // Deleting a note deletes its answers too.
-        notebook.notes.removeAll { $0.id == id || $0.replyTo == id }
+        notebook = notebook.removing(id)
         guard persist() else {
             notebook = before
             saveError = Copy.Errors.cannotDelete

@@ -34,10 +34,22 @@ struct WordButton: View {
             Text(title)
                 .font(Theme.action)
                 .foregroundStyle(prominent ? Theme.accent : Theme.ink)
-                .frame(minHeight: Theme.minTarget, alignment: .leading)
+                .frame(minWidth: Theme.minTarget, minHeight: Theme.minTarget, alignment: .leading)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+    }
+}
+
+/// A row of word actions that wraps into a column when the text is too large to fit on one line.
+struct ActionRow<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 24) { content }
+            VStack(alignment: .leading, spacing: 0) { content }
+        }
     }
 }
 

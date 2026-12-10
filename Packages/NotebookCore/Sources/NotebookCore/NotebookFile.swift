@@ -15,7 +15,10 @@ public enum NotebookFile {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         encoder.dateEncodingStrategy = .iso8601
-        return try encoder.encode(notebook)
+        // Always written as the current version, so an older build refuses the file instead of dropping new fields.
+        var stamped = notebook
+        stamped.schemaVersion = Notebook.currentSchemaVersion
+        return try encoder.encode(stamped)
     }
 
     private struct VersionOnly: Decodable { var schemaVersion: Int }

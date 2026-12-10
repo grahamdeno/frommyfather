@@ -100,8 +100,8 @@ struct NoteDetailView: View {
                         if note.editedAt != nil {
                             Text(Copy.Notes.edited).font(Theme.label).foregroundStyle(Theme.muted)
                         }
-                        AnswersList(note: note)
-                        HStack(spacing: 24) {
+                        AnswersList(note: note, editable: true)
+                        ActionRow {
                             WordButton(title: Copy.Home.answer, prominent: true) { answering = true }
                             WordButton(title: note.isKept ? Copy.Home.kept : Copy.Home.keep) { store.toggleKeep(note.id) }
                             WordButton(title: Copy.Notes.edit) { editing = true }

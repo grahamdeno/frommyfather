@@ -84,6 +84,7 @@ enum Copy {
         static func answered(_ date: String) -> String { "Answered \(date)" }
         static let label = "Your answer"
         static let now = "now"
+        static let deleteConfirm = "Delete this answer? It can't be brought back."
     }
 
     enum Private {

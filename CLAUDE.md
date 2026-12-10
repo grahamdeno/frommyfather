@@ -38,7 +38,7 @@ Everything not listed here uploads and deploys nothing. If you find a trigger th
 - **Repo visibility** stays public (decided 9 Dec 2026) until Graham says otherwise. Nothing about real people,
   and never any of Graham's notes, goes in this repo.
 - **Graham's own words never go in docs.** Read items back as epic, story or requirement; add only what he approves.
-- **Release scope is frozen** once planned. 1.0 is frozen at six items (docs/roadmap.md). New ideas go to 1.1.
+- **Release scope is frozen** once planned. 1.0 is frozen at roadmap epics 1 and 2, as revised 9 Dec 2026 (docs/roadmap.md). New ideas go to 1.1.
 - **Work on a branch.** Claude opens PRs in the playbook's PR format and merges on Graham's merge go. Nobody reviews
   their own work.
 - **Never wait on builds or CI.** Start them, say what to expect, stop.

@@ -8,9 +8,10 @@ import Foundation
 /// 2. Private notes come back only while private notes are unlocked.
 /// 3. A note that has never come back goes first; after that, the one that came back longest ago.
 /// 4. A note marked Keep counts as having come back `keptHead` earlier than it did, so it returns more often.
-/// 5. Ties go to the older note.
+/// 5. The note that came back most recently never comes back again next, unless it is the only one.
+/// 6. Ties go to the older note.
 public enum Returns {
-    public static let keptHead: TimeInterval = 30 * 24 * 60 * 60
+    public static let keptHead: TimeInterval = 14 * 24 * 60 * 60
 
     public static func pick(
         from notes: [Note],
@@ -19,8 +20,12 @@ public enum Returns {
         calendar: Calendar = .current
     ) -> Note? {
         let startOfToday = calendar.startOfDay(for: now)
-        let candidates = notes.filter { note in
+        var candidates = notes.filter { note in
             !note.isAnswer && note.createdAt < startOfToday && (note.audience == .forThem || privateUnlocked)
+        }
+        let lastShown = notes.filter { $0.lastReturnedAt != nil }.max { $0.lastReturnedAt! < $1.lastReturnedAt! }
+        if candidates.count > 1, let lastShown {
+            candidates.removeAll { $0.id == lastShown.id }
         }
         func effective(_ note: Note) -> Date? {
             guard let last = note.lastReturnedAt else { return nil }

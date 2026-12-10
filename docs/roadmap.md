@@ -126,11 +126,14 @@ As a writer, I want to answer an earlier note so that how my thinking changed st
 - Given a private note, then its answers are always private.
 - Given the family copy, then For them answers appear indented under their For them note; others never appear.
 - Given a note is deleted, then its answers are deleted with it, and the warning says so.
+- Given a note changes from For them to Private, then its answers are sealed in the same save.
+- Given an answer, then it can be edited or deleted on its own.
 - Answers never come back on their own.
 
 #### 2.3 Keep
 As a writer, I want to keep a note so that it comes back more often.
-- Given a note marked Keep, then it counts as having come back 30 days earlier than it did.
+- Given a note marked Keep, then it counts as having come back 14 days earlier than it did.
+- Given any visit, then the note that came back last time does not come back again, unless it is the only one.
 
 #### 2.4 Cleaner design
 - Actions are plain words; Today, Notes and Family as three words at the bottom; the note that came back is first on Today.

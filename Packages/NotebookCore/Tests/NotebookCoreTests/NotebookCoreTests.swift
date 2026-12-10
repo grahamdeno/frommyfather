@@ -330,8 +330,11 @@ final class NotebookCoreTests: XCTestCase {
         var kept = note("kept", date(2026, 6, 1), returned: date(2026, 11, 20))
         kept.kept = true
         let plain = note("plain", date(2026, 1, 1), returned: date(2026, 11, 1))
-        // Kept counts as returned 30 days earlier (21 Oct), so it beats plain (1 Nov).
-        XCTAssertEqual(Returns.pick(from: [plain, kept], now: now, privateUnlocked: false, calendar: calendar)?.id, kept.id)
+        let shownLast = note("shown last", date(2026, 2, 1), returned: date(2026, 12, 8))
+        // Kept counts as returned 14 days earlier (6 Nov instead of 20 Nov), so it beats only a note shown after 6 Nov.
+        let plainLater = note("plain", date(2026, 1, 1), returned: date(2026, 11, 10))
+        XCTAssertEqual(Returns.pick(from: [plainLater, kept, shownLast], now: now, privateUnlocked: false, calendar: calendar)?.id, kept.id)
+        XCTAssertEqual(Returns.pick(from: [plain, kept, shownLast], now: now, privateUnlocked: false, calendar: calendar)?.id, plain.id)
         // Never-returned still goes first.
         let fresh = note("fresh", date(2026, 7, 1))
         XCTAssertEqual(Returns.pick(from: [plain, kept, fresh], now: now, privateUnlocked: false, calendar: calendar)?.id, fresh.id)
@@ -385,6 +388,77 @@ final class NotebookCoreTests: XCTestCase {
         XCTAssertEqual(nb.notes.first?.kind, .morning)
         XCTAssertNil(nb.notes.first?.title)
         XCTAssertFalse(nb.notes.first?.isKept ?? true)
+    }
+
+    // MARK: Review 5 fixes
+
+    func testTheSameNoteNeverComesBackTwiceInARow() {
+        let now = date(2026, 12, 9)
+        var kept = note("kept", date(2026, 6, 1), returned: date(2026, 12, 8))
+        kept.kept = true
+        let other = note("other", date(2026, 1, 1), returned: date(2026, 12, 7))
+        XCTAssertEqual(Returns.pick(from: [kept, other], now: now, privateUnlocked: false, calendar: calendar)?.id, other.id)
+        // The only note can come back again.
+        XCTAssertEqual(Returns.pick(from: [kept], now: now, privateUnlocked: false, calendar: calendar)?.id, kept.id)
+    }
+
+    func testAnswersToPrivateNotesAreForcedPrivate() {
+        let secret = note("", date(2026, 3, 1), audience: .private)
+        let open = note("open", date(2026, 3, 2))
+        let nb = Notebook(notes: [secret, open])
+        XCTAssertEqual(nb.forcedAudience(forAnswerTo: secret.id), .private)
+        XCTAssertNil(nb.forcedAudience(forAnswerTo: open.id))
+        XCTAssertNil(nb.forcedAudience(forAnswerTo: nil))
+    }
+
+    func testOpenAnswersToResealWhenANoteGoesPrivate() {
+        let original = note("x", date(2026, 3, 1))
+        var a1 = note("a1", date(2026, 3, 2)); a1.replyTo = original.id
+        var a2 = note("", date(2026, 3, 3), audience: .private); a2.replyTo = original.id
+        let ids = Notebook(notes: [original, a1, a2]).openAnswers(to: original.id).map(\.id)
+        XCTAssertEqual(ids, [a1.id])
+    }
+
+    func testRemovingANoteRemovesItsAnswers() {
+        let original = note("x", date(2026, 3, 1))
+        var answer = note("a", date(2026, 3, 2)); answer.replyTo = original.id
+        let other = note("other", date(2026, 3, 3))
+        XCTAssertEqual(Notebook(notes: [original, answer, other]).removing(original.id).notes.map(\.id), [other.id])
+        XCTAssertEqual(Notebook(notes: [original, answer, other]).removing(answer.id).notes.map(\.id), [original.id, other.id])
+    }
+
+    func testEmptyTitleIsNoTitle() {
+        XCTAssertNil(Note.cleanTitle("   "))
+        XCTAssertNil(Note.cleanTitle(nil))
+        XCTAssertEqual(Note.cleanTitle("  On staying "), "On staying")
+    }
+
+    func testFilesAreWrittenAsTheCurrentVersion() throws {
+        let decoded = try NotebookFile.decode(NotebookFile.encode(Notebook(schemaVersion: 1)))
+        XCTAssertEqual(decoded.schemaVersion, Notebook.currentSchemaVersion)
+        XCTAssertEqual(Notebook.currentSchemaVersion, 2)
+    }
+
+    func testBuildOneNotebookWithSealedPrivateNoteRoundTrips() throws {
+        // Shaped like a notebook saved by build 1.0 (1): version 1, morning and private notes, no new fields.
+        let key = Sealer.newKeyData()
+        let sealed = try Sealer(keyData: key).seal([NotePart(label: "Where did you go wrong today?", text: "Short with the kids.")])
+        let id = UUID(), notebookID = UUID()
+        let json = """
+        {"familyName":"Graham","keyFingerprint":"\(Sealer.fingerprint(of: key))","notebookID":"\(notebookID.uuidString)","schemaVersion":1,
+         "notes":[
+          {"id":"\(UUID().uuidString)","createdAt":"2026-12-09T13:00:00Z","kind":"morning","audience":"forThem","timeZoneID":"America/New_York",
+           "parts":[{"label":"What is ahead of you today, and how do you mean to meet it?","text":"Work."}]},
+          {"id":"\(id.uuidString)","createdAt":"2026-12-09T23:00:00Z","kind":"evening","audience":"private","timeZoneID":"America/New_York",
+           "parts":[],"sealed":"\(sealed.base64EncodedString())"}]}
+        """
+        let nb = try NotebookFile.decode(Data(json.utf8))
+        XCTAssertEqual(nb.notes.count, 2)
+        XCTAssertEqual(nb.notebookID, notebookID)
+        let again = try NotebookFile.decode(NotebookFile.encode(nb))
+        XCTAssertEqual(again.notes, nb.notes)
+        let reopened = try Sealer(keyData: key).open(again.notes[1].sealed!)
+        XCTAssertEqual(reopened.first?.text, "Short with the kids.")
     }
 }
 

@@ -116,7 +116,7 @@ struct ReturnedNote: View {
                     if count > 0 {
                         Text(Copy.Notes.answers(count)).font(Theme.label).foregroundStyle(Theme.muted)
                     }
-                    HStack(spacing: 28) {
+                    ActionRow {
                         WordButton(title: Copy.Home.answer, prominent: true) { answer(note) }
                         WordButton(title: note.isKept ? Copy.Home.kept : Copy.Home.keep) { store.toggleKeep(note.id) }
                             .accessibilityHint(Copy.Home.keptHint)

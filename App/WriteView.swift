@@ -155,7 +155,7 @@ struct AudiencePicker: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            HStack(spacing: 28) {
+            ActionRow {
                 option(Copy.Write.forThem, .forThem)
                 option(Copy.Write.privateLabel, .private)
             }
