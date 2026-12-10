@@ -123,7 +123,7 @@ final class NotebookCoreTests: XCTestCase {
     }
 
     func testEntryDateFormat() {
-        let text = FamilyExport.entry(for: note("x", date(2026, 12, 9, 7)), calendar: calendar, locale: Locale(identifier: "en_US"))
+        let text = FamilyExport.entry(for: note("x", date(2026, 12, 9, 7)), fallbackTimeZone: calendar.timeZone, locale: Locale(identifier: "en_US"))
         XCTAssertTrue(text.hasPrefix("Wednesday, December 9, 2026, 7:00 AM"))
     }
 
@@ -306,6 +306,85 @@ final class NotebookCoreTests: XCTestCase {
 
     func testWholeSecond() {
         XCTAssertEqual(Note.wholeSecond(Date(timeIntervalSince1970: 1_000.75)).timeIntervalSince1970, 1_000)
+    }
+
+    // MARK: 1.0 writing changes
+
+    func testLongNoteDetection() {
+        XCTAssertFalse(Note.looksLong("One line."))
+        XCTAssertFalse(Note.looksLong("One.\n\nTwo."))
+        XCTAssertTrue(Note.looksLong("One.\n\nTwo.\n\nThree."))
+        XCTAssertTrue(Note.looksLong(String(repeating: "a", count: 600)))
+    }
+
+    func testAnswersNeverComeBackOnTheirOwn() {
+        let now = date(2026, 12, 9)
+        let original = note("original", date(2026, 1, 1), returned: date(2026, 12, 1))
+        var answer = note("answer", date(2026, 2, 1))
+        answer.replyTo = original.id
+        XCTAssertEqual(Returns.pick(from: [original, answer], now: now, privateUnlocked: true, calendar: calendar)?.id, original.id)
+    }
+
+    func testKeptNotesComeBackSooner() {
+        let now = date(2026, 12, 9)
+        var kept = note("kept", date(2026, 6, 1), returned: date(2026, 11, 20))
+        kept.kept = true
+        let plain = note("plain", date(2026, 1, 1), returned: date(2026, 11, 1))
+        // Kept counts as returned 30 days earlier (21 Oct), so it beats plain (1 Nov).
+        XCTAssertEqual(Returns.pick(from: [plain, kept], now: now, privateUnlocked: false, calendar: calendar)?.id, kept.id)
+        // Never-returned still goes first.
+        let fresh = note("fresh", date(2026, 7, 1))
+        XCTAssertEqual(Returns.pick(from: [plain, kept, fresh], now: now, privateUnlocked: false, calendar: calendar)?.id, fresh.id)
+    }
+
+    func testExportPutsAnswersUnderTheirNoteAndTitleFirst() {
+        var original = note("Stay, and look up.", date(2026, 3, 1))
+        original.title = "On staying"
+        var answer = note("Better at it now.", date(2026, 9, 1))
+        answer.replyTo = original.id
+        var privateAnswer = note("PRIVATE-ANSWER", date(2026, 10, 1), audience: .private)
+        privateAnswer.replyTo = original.id
+        let text = FamilyExport.files(for: Notebook(notes: [original, answer, privateAnswer]), fallbackTimeZone: calendar.timeZone)["Notes 2026.txt"]!
+        XCTAssertTrue(text.contains("ON STAYING\n\nStay, and look up."))
+        XCTAssertTrue(text.contains("    Answered Tuesday, September 1, 2026, 9:00 AM:\n    Better at it now."))
+        XCTAssertFalse(text.contains("PRIVATE-ANSWER"))
+        XCTAssertEqual(text.components(separatedBy: "* * *").count - 1, 1)
+    }
+
+    func testAnswersToPrivateNotesAreNotExported() {
+        let secret = note("", date(2026, 3, 1), audience: .private)
+        var answer = note("ORPHAN-ANSWER", date(2026, 4, 1))
+        answer.replyTo = secret.id
+        let files = FamilyExport.files(for: Notebook(notes: [secret, answer]), fallbackTimeZone: calendar.timeZone)
+        XCTAssertFalse(files.values.contains { $0.contains("ORPHAN-ANSWER") })
+    }
+
+    func testPrivateTitleIsSealedNotStored() throws {
+        let sealer = Sealer(keyData: Sealer.newKeyData())
+        var secret = note("body", date(2026, 12, 9), audience: .private)
+        secret.title = "SECRET-TITLE"
+        let stored = try NoteSealing.prepare(secret, with: sealer)
+        XCTAssertNil(stored.title)
+        let opened = NoteSealing.split(try sealer.open(stored.sealed!))
+        XCTAssertEqual(opened.title, "SECRET-TITLE")
+        XCTAssertEqual(opened.parts, [NotePart(text: "body")])
+        XCTAssertFalse(String(decoding: try NotebookFile.encode(Notebook(notes: [stored])), as: UTF8.self).contains("SECRET-TITLE"))
+    }
+
+    func testPrivateNoteWithPlainTitleIsNeverWritten() {
+        var leaky = note("", date(2026, 12, 9), audience: .private)
+        leaky.parts = []
+        leaky.sealed = Data([1])
+        leaky.title = "visible"
+        XCTAssertThrowsError(try NotebookFile.encode(Notebook(notes: [leaky])))
+    }
+
+    func testOldNotebookWithoutNewFieldsStillReads() throws {
+        let json = #"{"schemaVersion":1,"notes":[{"id":"6F9619FF-8B86-D011-B42D-00CF4FC964FF","createdAt":"2026-12-09T13:00:00Z","kind":"morning","audience":"forThem","parts":[{"label":"What is ahead of you today, and how do you mean to meet it?","text":"Work."}]}]}"#
+        let nb = try NotebookFile.decode(Data(json.utf8))
+        XCTAssertEqual(nb.notes.first?.kind, .morning)
+        XCTAssertNil(nb.notes.first?.title)
+        XCTAssertFalse(nb.notes.first?.isKept ?? true)
     }
 }
 

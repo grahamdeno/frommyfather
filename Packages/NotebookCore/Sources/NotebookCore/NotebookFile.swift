@@ -9,7 +9,7 @@ public enum NotebookFileError: Error, Equatable {
 public enum NotebookFile {
     public static func encode(_ notebook: Notebook) throws -> Data {
         // Backstop: a private note is never written with readable text, and never without its sealed text.
-        if notebook.notes.contains(where: { $0.audience == .private && (!$0.parts.isEmpty || $0.sealed == nil) }) {
+        if notebook.notes.contains(where: { $0.audience == .private && (!$0.parts.isEmpty || $0.sealed == nil || $0.title != nil) }) {
             throw NotebookFileError.unsealedPrivateNote
         }
         let encoder = JSONEncoder()

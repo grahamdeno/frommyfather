@@ -110,6 +110,33 @@ As a writer, I want one page explaining how my family gets the notes so that the
 2. Independent review (Fable).
 3. Test build on Graham's go; 30 days of use (Graham).
 
+### 2. Epic: 1.0 writing revision (approved 9 Dec 2026)
+
+**Goal:** writing that fits how Graham writes (short, long, deep), a cleaner look, and answering past notes.
+
+#### 2.1 A blank page
+As a writer, I want to write without prompts so that a note can be a line or several pages.
+- Given Today, when I tap "Write to yourself.", then a blank page opens with the cursor in it and no prompts.
+- Given three or more paragraphs or 600 characters, then a title field is offered; an empty title saves no title.
+- Given an old morning or evening note, when I edit it, then its labelled parts are kept.
+
+#### 2.2 Answer your past self
+As a writer, I want to answer an earlier note so that how my thinking changed stays visible.
+- Given a note, when I tap Answer and save, then the answer is stored dated under it and the original is unchanged.
+- Given a private note, then its answers are always private.
+- Given the family copy, then For them answers appear indented under their For them note; others never appear.
+- Given a note is deleted, then its answers are deleted with it, and the warning says so.
+- Answers never come back on their own.
+
+#### 2.3 Keep
+As a writer, I want to keep a note so that it comes back more often.
+- Given a note marked Keep, then it counts as having come back 30 days earlier than it did.
+
+#### 2.4 Cleaner design
+- Actions are plain words; Today, Notes and Family as three words at the bottom; the note that came back is first on Today.
+
+**Out of scope:** Shelf and books, Book One, closing a book, the printed volume (1.1).
+
 ## Small follow-ups
 
 - Logged (review 3 R3-4, review 4 R4-4): a cached iCloud listing races with Keep both and can refuse the new folder until restart (fails closed); repeat Keep both taps can leave empty folders. Not approved for 1.0.

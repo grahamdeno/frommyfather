@@ -17,6 +17,9 @@ public enum NoteKind: String, Codable, Sendable, CaseIterable {
 /// One labelled piece of a note. A free note has one part with no label; a morning or evening note has one part
 /// per prompt, in order.
 public struct NotePart: Codable, Equatable, Sendable {
+    /// The label a private note's title carries inside its sealed parts.
+    public static let titleLabel = "\u{0}title"
+
     public var label: String?
     public var text: String
 
@@ -42,6 +45,11 @@ public struct Note: Codable, Identifiable, Equatable, Sendable {
     public var lastReturnedAt: Date?
     /// The time zone the note was written in, so the family copy shows the writer's own date and time.
     public var timeZoneID: String?
+    /// A title, offered once a note runs long. Nil for most notes. For a private note it is sealed with the text
+    /// (kept as a part labelled `NotePart.titleLabel`), so this stays nil.
+    public var title: String?
+    /// Marked Keep: comes back more often.
+    public var kept: Bool?
 
     public init(
         id: UUID = UUID(),
@@ -54,7 +62,9 @@ public struct Note: Codable, Identifiable, Equatable, Sendable {
         bookID: UUID? = nil,
         replyTo: UUID? = nil,
         lastReturnedAt: Date? = nil,
-        timeZoneID: String? = nil
+        timeZoneID: String? = nil,
+        title: String? = nil,
+        kept: Bool? = nil
     ) {
         self.id = id
         self.createdAt = createdAt
@@ -67,6 +77,19 @@ public struct Note: Codable, Identifiable, Equatable, Sendable {
         self.replyTo = replyTo
         self.lastReturnedAt = lastReturnedAt
         self.timeZoneID = timeZoneID
+        self.title = title
+        self.kept = kept
+    }
+
+    /// An answer to an earlier note.
+    public var isAnswer: Bool { replyTo != nil }
+    public var isKept: Bool { kept == true }
+
+    /// A note long enough to be offered a title: three or more paragraphs, or 600 or more characters.
+    public static func looksLong(_ text: String) -> Bool {
+        let paragraphs = text.split(whereSeparator: \.isNewline)
+            .filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
+        return paragraphs.count >= 3 || text.trimmingCharacters(in: .whitespacesAndNewlines).count >= 600
     }
 
     /// Dates are kept to the whole second, so what is in memory matches what is on disk.

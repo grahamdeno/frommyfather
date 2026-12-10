@@ -1,92 +1,126 @@
 import NotebookCore
 import SwiftUI
 
-/// One job: read what came back, or start writing.
+/// The three places in the app, switched by plain words at the bottom.
+struct MainView: View {
+    enum Place: Hashable { case today, notes, family }
+    @State private var place: Place = .today
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Group {
+                switch place {
+                case .today: HomeView(goToFamily: { place = .family })
+                case .notes: NavigationStack { NotesListView() }
+                case .family: NavigationStack { FamilyView() }
+                }
+            }
+            .frame(maxHeight: .infinity)
+            Rule()
+            HStack {
+                tab(Copy.Tabs.today, .today)
+                Spacer()
+                tab(Copy.Tabs.notes, .notes)
+                Spacer()
+                tab(Copy.Tabs.family, .family)
+            }
+            .padding(.horizontal, 36)
+            .padding(.top, 4)
+        }
+        .background(Theme.ground.ignoresSafeArea())
+    }
+
+    private func tab(_ title: String, _ target: Place) -> some View {
+        Button { place = target } label: {
+            Text(title)
+                .font(.system(.subheadline).weight(place == target ? .semibold : .medium))
+                .foregroundStyle(place == target ? Theme.ink : Theme.muted)
+                .frame(minWidth: Theme.minTarget, minHeight: Theme.minTarget)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(place == target ? [.isSelected] : [])
+    }
+}
+
+/// Today: the note that came back, and a blank line to write on.
 struct HomeView: View {
     @Environment(NotebookStore.self) private var store
-    @State private var writing: NoteKind?
+    var goToFamily: () -> Void
+    @State private var writing = false
+    @State private var answering: Note?
 
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 28) {
-                    if let notice = store.notice {
-                        VStack(alignment: .leading, spacing: 8) {
-                            Text(notice).font(.body).foregroundStyle(Theme.accent)
-                            WordButton(title: Copy.Home.dismiss) { store.dismissNotice() }
-                        }
-                    }
-                    if let last = store.lastExport,
-                       last.problem != nil || last.place == .onThisPhone {
-                        NavigationLink(value: Destination.family) {
-                            Text(Copy.Home.familyProblem)
-                                .font(Theme.label)
-                                .foregroundStyle(Theme.accent)
-                                .frame(maxWidth: .infinity, minHeight: Theme.minTarget, alignment: .leading)
-                        }
-                    }
-                    ReturnedNote()
-                    VStack(spacing: 12) {
-                        WordButton(title: Copy.Home.morning, prominent: true) { writing = .morning }
-                        WordButton(title: Copy.Home.evening, prominent: true) { writing = .evening }
-                        WordButton(title: Copy.Home.note) { writing = .free }
-                    }
-                    VStack(spacing: 12) {
-                        NavigationLink(value: Destination.notes) { LinkRow(title: Copy.Home.allNotes) }
-                        NavigationLink(value: Destination.family) { LinkRow(title: Copy.Home.family) }
+        ScrollView {
+            VStack(alignment: .leading, spacing: 28) {
+                if let notice = store.notice {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(notice).font(.body).foregroundStyle(Theme.accent)
+                        WordButton(title: Copy.Home.dismiss) { store.dismissNotice() }
                     }
                 }
-                .padding(Theme.pad)
-            }
-            .background(Theme.ground.ignoresSafeArea())
-            .navigationTitle(Copy.appName)
-            .navigationDestination(for: Destination.self) { destination in
-                switch destination {
-                case .notes: NotesListView()
-                case .family: FamilyView()
+                if let last = store.lastExport, last.problem != nil || last.place == .onThisPhone {
+                    Button(action: goToFamily) {
+                        Text(Copy.Home.familyProblem)
+                            .font(Theme.label)
+                            .foregroundStyle(Theme.accent)
+                            .multilineTextAlignment(.leading)
+                            .frame(maxWidth: .infinity, minHeight: Theme.minTarget, alignment: .leading)
+                    }
+                    .buttonStyle(.plain)
                 }
+                ReturnedNote(answer: { answering = $0 })
+                Rule()
+                Button { writing = true } label: {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text(Copy.Home.writePlaceholder)
+                            .font(.system(.title2, design: .serif))
+                            .foregroundStyle(Theme.muted)
+                        Text(Copy.Home.writeHint)
+                            .font(Theme.label)
+                            .foregroundStyle(Theme.muted)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 120, alignment: .topLeading)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Copy.Home.writePlaceholder)
             }
-            .sheet(item: $writing) { kind in
-                WriteView(kind: kind, editing: nil)
-            }
+            .padding(.horizontal, 28)
+            .padding(.top, 40)
+            .padding(.bottom, 24)
         }
-    }
-
-    enum Destination: Hashable {
-        case notes, family
-    }
-}
-
-extension NoteKind: @retroactive Identifiable {
-    public var id: String { rawValue }
-}
-
-struct LinkRow: View {
-    let title: String
-
-    var body: some View {
-        HStack {
-            Text(title).font(Theme.action).foregroundStyle(Theme.ink)
-            Spacer()
-            Image(systemName: "chevron.right").foregroundStyle(Theme.muted).accessibilityHidden(true)
-        }
-        .frame(minHeight: Theme.minTarget)
-        .contentShape(Rectangle())
+        .background(Theme.ground.ignoresSafeArea())
+        .sheet(isPresented: $writing) { WriteView(editing: nil) }
+        .sheet(item: $answering) { note in AnswerView(original: note) }
     }
 }
 
 struct ReturnedNote: View {
     @Environment(NotebookStore.self) private var store
+    var answer: (Note) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             if let note = store.returned {
+                Eyebrow(text: Copy.Home.cameBack)
                 Text(Copy.Home.returnedHeading(Dates.relative(note.createdAt)))
                     .font(Theme.label)
                     .foregroundStyle(Theme.muted)
-                    .accessibilityAddTraits(.isHeader)
                 if let parts = store.parts(of: note) {
-                    NoteText(parts: parts, selectable: note.audience == .forThem)
+                    if let title = store.title(of: note) {
+                        Text(title).font(Theme.title).foregroundStyle(Theme.ink)
+                    }
+                    NoteText(parts: parts, selectable: note.audience == .forThem, large: true)
+                    let count = store.answers(to: note).count
+                    if count > 0 {
+                        Text(Copy.Notes.answers(count)).font(Theme.label).foregroundStyle(Theme.muted)
+                    }
+                    HStack(spacing: 28) {
+                        WordButton(title: Copy.Home.answer, prominent: true) { answer(note) }
+                        WordButton(title: note.isKept ? Copy.Home.kept : Copy.Home.keep) { store.toggleKeep(note.id) }
+                            .accessibilityHint(Copy.Home.keptHint)
+                    }
                 } else {
                     Text(Copy.Home.privateLocked).font(Theme.reading).foregroundStyle(Theme.muted)
                     UnlockButton()
@@ -104,13 +138,13 @@ struct ReturnedNote: View {
     }
 }
 
-/// Unlock, with the reason shown if the phone has no passcode.
+/// Unlock, with the reason shown if the phone has no passcode or the key is missing.
 struct UnlockButton: View {
     @Environment(NotebookStore.self) private var store
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            WordButton(title: Copy.Notes.unlock) { Task { await store.unlockPrivate() } }
+            WordButton(title: Copy.Notes.unlock, prominent: true) { Task { await store.unlockPrivate() } }
             if let message = store.unlockMessage {
                 Text(message).font(Theme.label).foregroundStyle(Theme.accent)
             }
@@ -118,11 +152,12 @@ struct UnlockButton: View {
     }
 }
 
-/// Shows a note's parts: each label in small type, then its text in the reading serif.
+/// Shows a note's parts. Old morning and evening notes keep their labels; new notes are one part.
 /// Private notes can't be selected, so their text isn't copied to the clipboard (which Universal Clipboard shares).
 struct NoteText: View {
     let parts: [NotePart]
     var selectable = true
+    var large = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -134,13 +169,21 @@ struct NoteText: View {
                             Text(label).font(Theme.label).foregroundStyle(Theme.muted)
                         }
                         if selectable {
-                            Text(text).font(Theme.reading).foregroundStyle(Theme.ink).textSelection(.enabled)
+                            line(text).textSelection(.enabled)
                         } else {
-                            Text(text).font(Theme.reading).foregroundStyle(Theme.ink)
+                            line(text)
                         }
                     }
                 }
             }
         }
+    }
+
+    private func line(_ text: String) -> some View {
+        Text(text)
+            .font(large ? Theme.returned : Theme.reading)
+            .lineSpacing(4)
+            .foregroundStyle(Theme.ink)
+            .fixedSize(horizontal: false, vertical: true)
     }
 }

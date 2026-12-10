@@ -89,6 +89,9 @@ The full deck is `App/Copy.swift`. Key strings:
 
 | Date | Decision | Why |
 |---|---|---|
+| 9 Dec 2026 | 1.0 scope revised: no prompts (a blank page; long notes are offered a title), Answer (dated answers under the original, never changing it), Keep (kept notes come back more often), the cleaned-up design (plain word actions, three tabs: Today, Notes, Family). Shelf and books, Book One, closing a book and the printed volume move to 1.1 | Graham found the prompts got in the way of how he writes; mockups of 9 Dec 2026 |
+| 9 Dec 2026 | Stored format adds optional `title` and `kept` to each note (no schema bump: older files read unchanged) | Needed for long-note titles and Keep |
+| 9 Dec 2026 | An unreadable private note (key never arrived) can be deleted after unlocking, with a warning that the key may still arrive | Graham's go on Opus's recommendation |
 | 9 Dec 2026 | Private-note key stored per notebook in the Keychain; "Keep both" copies a new notebook into its own folder when the family folder belongs to an earlier one (`familyFolderName`) | Fable review 2: two notebooks on one Apple Account can't collide; a reinstall is never stuck |
 | 9 Dec 2026 | Stored format adds `notebookID`, `keyFingerprint` and each note's `timeZoneID`, before any note exists | Fable review 1: protects the family copy after a reinstall, prevents a second key, keeps the writer's own dates |
 | 9 Dec 2026 | Only For them notes come back on their own; a private note can come back after unlocking | Private text never shows unasked |

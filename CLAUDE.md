@@ -62,8 +62,9 @@ Everything not listed here uploads and deploys nothing. If you find a trigger th
 
 ## Product design rules
 
-- One job per screen: write, read what came back, or read the family page.
-- Actions are words, never icon-only, at least 44 points tall.
+- Three places, as words at the bottom: Today (what came back, and a blank line to write on), Notes, Family.
+- No prompts. A note is a blank page; a long one is offered a title.
+- Actions are plain words, never icon-only or boxed, at least 44 points tall.
 - No streaks, counts, badges or mood scores. No exclamation marks, no guilt copy.
 - A note never moves, changes or disappears unless the person did it.
 - Text grows with the person's text size. Light and dark. AA contrast for every pair (docs/design-system/README.md).

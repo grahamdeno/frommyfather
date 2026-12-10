@@ -25,6 +25,13 @@ enum Copy {
         static let privateLocked = "A private note came back. Unlock to read it."
         static let privateWaiting = "Only notes For them come back on their own. Unlock to have a private one come back."
         static let dismiss = "OK"
+        static let cameBack = "Came back today"
+        static let writePlaceholder = "Write to yourself."
+        static let writeHint = "A line, or a few pages. It finds its own shape."
+        static let answer = "Answer"
+        static let keep = "Keep"
+        static let kept = "Kept"
+        static let keptHint = "Kept notes come back more often."
         static let familyProblem = "Your notes aren't reaching the family folder right now. Open For your family to see why."
     }
 
@@ -41,6 +48,10 @@ enum Copy {
         static let audienceHint = "For them is saved for your family. Private stays locked on this phone."
         static let freePlaceholder = "Write to yourself."
         static let promptPlaceholder = "Write here."
+        static let newTitle = "New note"
+        static let titleOffer = "This one is getting long. Give it a title?"
+        static let titlePlaceholder = "Title"
+        static let bodyLabel = "Your note"
     }
 
     enum Notes {
@@ -53,7 +64,26 @@ enum Copy {
         static let delete = "Delete"
         static let deleteConfirm = "Delete this note? It can't be brought back."
         static let edited = "Edited"
+        static func answers(_ count: Int) -> String { count == 1 ? "1 answer" : "\(count) answers" }
+        static let deleteWithAnswers = "Delete this note and its answers? They can't be brought back."
         static let cannotOpen = "This private note can't be opened on this phone. Its key isn't here. The key may still arrive from iCloud Keychain, so delete it only if you're sure it never will."
+    }
+
+    enum Tabs {
+        static let today = "Today"
+        static let notes = "Notes"
+        static let family = "Family"
+    }
+
+    enum Answer {
+        static let title = "Answer"
+        static let save = "Save answer"
+        static let hint = "The first note never changes. Answers stack under it, dated."
+        static let placeholder = "Answer yourself."
+        static let privateNote = "Answers to a private note stay private."
+        static func answered(_ date: String) -> String { "Answered \(date)" }
+        static let label = "Your answer"
+        static let now = "now"
     }
 
     enum Private {

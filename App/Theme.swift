@@ -11,6 +11,8 @@ enum Theme {
     static let rule = Color("Rule")
 
     static let reading = Font.system(.title3, design: .serif)
+    static let returned = Font.system(.title2, design: .serif)
+    static let title = Font.system(.title2, design: .serif).weight(.medium)
     static let writing = Font.system(.body, design: .serif)
     static let heading = Font.system(.largeTitle, design: .serif)
     static let label = Font.system(.subheadline)
@@ -20,7 +22,8 @@ enum Theme {
     static let minTarget: CGFloat = 44
 }
 
-/// A word button: actions are words, never icon-only, at least 44 points tall.
+/// A word button: actions are plain words, never icon-only or boxed, at least 44 points tall.
+/// Prominent words use the accent; others use the ink color.
 struct WordButton: View {
     let title: String
     var prominent = false
@@ -30,14 +33,30 @@ struct WordButton: View {
         Button(action: action) {
             Text(title)
                 .font(Theme.action)
-                .foregroundStyle(prominent ? Theme.ground : Theme.ink)
-                .frame(maxWidth: .infinity, minHeight: Theme.minTarget)
-                .padding(.vertical, 6)
-                .background(prominent ? Theme.accent : Theme.ground)
-                .overlay(RoundedRectangle(cornerRadius: 10).stroke(Theme.rule, lineWidth: prominent ? 0 : 1))
-                .clipShape(RoundedRectangle(cornerRadius: 10))
+                .foregroundStyle(prominent ? Theme.accent : Theme.ink)
+                .frame(minHeight: Theme.minTarget, alignment: .leading)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+    }
+}
+
+/// A thin rule between sections.
+struct Rule: View {
+    var body: some View {
+        Theme.rule.frame(height: 1).accessibilityHidden(true)
+    }
+}
+
+/// Small uppercase label used above a section ("Came back today").
+struct Eyebrow: View {
+    let text: String
+    var body: some View {
+        Text(text.uppercased())
+            .font(.system(.footnote).weight(.medium))
+            .tracking(0.8)
+            .foregroundStyle(Theme.muted)
+            .accessibilityAddTraits(.isHeader)
     }
 }
 
