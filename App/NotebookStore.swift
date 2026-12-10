@@ -192,7 +192,8 @@ final class NotebookStore {
                     guard let answerIndex = notebook.notes.firstIndex(where: { $0.id == answer.id }) else { continue }
                     var sealedAnswer = answer
                     sealedAnswer.audience = .private
-                    notebook.notes[answerIndex] = try self.prepare(sealedAnswer, notebook: &notebook)
+                    let sealed = try self.prepare(sealedAnswer, notebook: &notebook)
+                    notebook.notes[answerIndex] = sealed
                 }
             }
             return stored.id
