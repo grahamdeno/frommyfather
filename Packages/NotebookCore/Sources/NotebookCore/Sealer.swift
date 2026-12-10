@@ -49,8 +49,19 @@ public enum NoteSealing {
             return stored
         }
         guard let sealer else { throw SealerError.cannotOpen }
-        stored.sealed = try sealer.seal(note.parts)
+        var toSeal = note.parts
+        if let title = note.title?.trimmingCharacters(in: .whitespacesAndNewlines), !title.isEmpty {
+            toSeal.insert(NotePart(label: NotePart.titleLabel, text: title), at: 0)
+        }
+        stored.sealed = try sealer.seal(toSeal)
         stored.parts = []
+        stored.title = nil
         return stored
+    }
+
+    /// Splits opened parts back into a title (if one was sealed) and the note's own parts.
+    public static func split(_ opened: [NotePart]) -> (title: String?, parts: [NotePart]) {
+        guard let first = opened.first, first.label == NotePart.titleLabel else { return (nil, opened) }
+        return (first.text, Array(opened.dropFirst()))
     }
 }

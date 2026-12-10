@@ -38,7 +38,7 @@ Everything not listed here uploads and deploys nothing. If you find a trigger th
 - **Repo visibility** stays public (decided 9 Dec 2026) until Graham says otherwise. Nothing about real people,
   and never any of Graham's notes, goes in this repo.
 - **Graham's own words never go in docs.** Read items back as epic, story or requirement; add only what he approves.
-- **Release scope is frozen** once planned. 1.0 is frozen at six items (docs/roadmap.md). New ideas go to 1.1.
+- **Release scope is frozen** once planned. 1.0 is frozen at roadmap epics 1 and 2, as revised 9 Dec 2026 (docs/roadmap.md). New ideas go to 1.1.
 - **Work on a branch.** Claude opens PRs in the playbook's PR format and merges on Graham's merge go. Nobody reviews
   their own work.
 - **Never wait on builds or CI.** Start them, say what to expect, stop.
@@ -62,8 +62,9 @@ Everything not listed here uploads and deploys nothing. If you find a trigger th
 
 ## Product design rules
 
-- One job per screen: write, read what came back, or read the family page.
-- Actions are words, never icon-only, at least 44 points tall.
+- Three places, as words at the bottom: Today (what came back, and a blank line to write on), Notes, Family.
+- No prompts. A note is a blank page; a long one is offered a title.
+- Actions are plain words, never icon-only or boxed, at least 44 points tall.
 - No streaks, counts, badges or mood scores. No exclamation marks, no guilt copy.
 - A note never moves, changes or disappears unless the person did it.
 - Text grows with the person's text size. Light and dark. AA contrast for every pair (docs/design-system/README.md).

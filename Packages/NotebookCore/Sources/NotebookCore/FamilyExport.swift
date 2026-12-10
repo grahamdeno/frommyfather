@@ -22,8 +22,13 @@ public enum FamilyExport {
         locale: Locale = Locale(identifier: "en_US")
     ) -> [String: String] {
         let shared = notebook.notes
-            .filter { $0.audience == .forThem && !Note.isBlank($0.parts) }
+            .filter { $0.audience == .forThem && !$0.isAnswer && !Note.isBlank($0.parts) }
             .sorted { $0.createdAt < $1.createdAt }
+        // Answers appear under the note they answer, only when both are For them.
+        var answers: [UUID: [Note]] = [:]
+        for answer in notebook.notes where answer.isAnswer && answer.audience == .forThem && !Note.isBlank(answer.parts) {
+            answers[answer.replyTo!, default: []].append(answer)
+        }
 
         var byYear: [Int: [Note]] = [:]
         for note in shared {
@@ -34,8 +39,9 @@ public enum FamilyExport {
         var result: [String: String] = [readmeFileName: readme(familyName: notebook.familyName)]
         for (year, notes) in byYear {
             let header = heading(year: year, familyName: notebook.familyName)
-            let body = notes.map {
-                entry(for: $0, calendar: calendar(for: $0, fallback: fallbackTimeZone), locale: locale)
+            let body = notes.map { note in
+                let replies = (answers[note.id] ?? []).sorted { $0.createdAt < $1.createdAt }
+                return entry(for: note, answers: replies, fallbackTimeZone: fallbackTimeZone, locale: locale)
             }.joined(separator: "\n\n")
             result["Notes \(year).txt"] = header + "\n\n" + body + "\n"
         }
@@ -49,31 +55,51 @@ public enum FamilyExport {
         return "Notes kept in \(year)"
     }
 
-    static func entry(for note: Note, calendar: Calendar, locale: Locale) -> String {
+    static func dateLine(_ date: Date, calendar: Calendar, locale: Locale) -> String {
         let formatter = DateFormatter()
         formatter.calendar = calendar
         formatter.timeZone = calendar.timeZone
         formatter.locale = locale
         formatter.dateFormat = "EEEE, MMMM d, yyyy, h:mm a"
+        return formatter.string(from: date)
+    }
 
-        var lines = [formatter.string(from: note.createdAt)]
+    static func entry(for note: Note, answers: [Note] = [], fallbackTimeZone: TimeZone, locale: Locale) -> String {
+        let cal = calendar(for: note, fallback: fallbackTimeZone)
+        var lines = [dateLine(note.createdAt, calendar: cal, locale: locale)]
         switch note.kind {
         case .morning: lines.append("Morning")
         case .evening: lines.append("Evening")
         case .free: break
         }
+        if let title = note.title?.trimmingCharacters(in: .whitespacesAndNewlines), !title.isEmpty {
+            lines.append(title.uppercased())
+        }
         lines.append("")
-        for part in note.parts {
+        lines.append(contentsOf: textLines(note.parts))
+        for answer in answers {
+            let answerCal = calendar(for: answer, fallback: fallbackTimeZone)
+            lines.append("    Answered \(dateLine(answer.createdAt, calendar: answerCal, locale: locale)):")
+            for line in textLines(answer.parts) {
+                lines.append(line.isEmpty ? "" : "    " + line)
+            }
+        }
+        while lines.last == "" { lines.removeLast() }
+        return lines.joined(separator: "\n") + "\n\n* * *"
+    }
+
+    static func textLines(_ parts: [NotePart]) -> [String] {
+        var lines: [String] = []
+        for part in parts {
             let text = part.text.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !text.isEmpty else { continue }
             if let label = part.label {
                 lines.append(label)
             }
-            lines.append(text)
+            lines.append(contentsOf: text.components(separatedBy: "\n"))
             lines.append("")
         }
-        while lines.last == "" { lines.removeLast() }
-        return lines.joined(separator: "\n") + "\n\n* * *"
+        return lines
     }
 
     public static func readme(familyName: String?) -> String {

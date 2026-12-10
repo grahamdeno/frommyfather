@@ -9,13 +9,21 @@ public enum NotebookFileError: Error, Equatable {
 public enum NotebookFile {
     public static func encode(_ notebook: Notebook) throws -> Data {
         // Backstop: a private note is never written with readable text, and never without its sealed text.
-        if notebook.notes.contains(where: { $0.audience == .private && (!$0.parts.isEmpty || $0.sealed == nil) }) {
+        if notebook.notes.contains(where: { $0.audience == .private && (!$0.parts.isEmpty || $0.sealed == nil || $0.title != nil) }) {
+            throw NotebookFileError.unsealedPrivateNote
+        }
+        // Nor is a For them answer to a private note: it would leave the private note's thread readable.
+        let privateIDs = Set(notebook.notes.filter { $0.audience == .private }.map(\.id))
+        if notebook.notes.contains(where: { $0.audience == .forThem && $0.replyTo.map(privateIDs.contains) == true }) {
             throw NotebookFileError.unsealedPrivateNote
         }
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         encoder.dateEncodingStrategy = .iso8601
-        return try encoder.encode(notebook)
+        // Always written as the current version, so an older build refuses the file instead of dropping new fields.
+        var stamped = notebook
+        stamped.schemaVersion = Notebook.currentSchemaVersion
+        return try encoder.encode(stamped)
     }
 
     private struct VersionOnly: Decodable { var schemaVersion: Int }

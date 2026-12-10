@@ -12,11 +12,11 @@ Paper and ink. The app should feel like a notebook, not a dashboard.
 | Accent (oxblood, the one warning and action color) | #7A2E2A | #D28A82 | 8.1 / 6.4 |
 | Rule (borders) | #D9D0C1 | #3A3631 | decorative only |
 
-Text on accent buttons uses Ground: 8.1 light, 6.4 dark. Every pair passes WCAG AA.
+Actions are accent-colored words on the ground: 8.1 light, 6.4 dark. Every pair passes WCAG AA.
 
 - **Type:** New York (system serif) for writing and reading (`.body`, `.title3`, `.largeTitle`), San Francisco for
   labels and actions (`.subheadline`, `.headline`). Dynamic Type styles only.
-- **Spacing:** 20 pt page padding; 12 to 28 pt between groups.
+- **Spacing:** 28 pt page padding; 12 to 28 pt between groups.
 - **Corners:** 10 pt.
 - **Motion:** none beyond system transitions. One success haptic on Save.
 
@@ -24,9 +24,11 @@ Source: `App/Theme.swift`, `App/Assets.xcassets`.
 
 ## Components
 
-- **WordButton:** a word, full width, at least 44 pt tall. Prominent (accent fill) for the main actions on a
-  screen, plain (outlined) otherwise. VoiceOver reads the word.
-- **LinkRow:** a word and a chevron, 44 pt tall, for moving to another screen. The chevron is hidden from VoiceOver.
+- **WordButton:** a plain word, at least 44 pt tall, no box or fill. Prominent words are the accent color, others
+  ink. VoiceOver reads the word.
+- **ActionRow:** word actions in a row that becomes a column at large text sizes.
+- **AudiencePicker:** For them and Private as two words; the chosen one is semibold, underlined in the accent.
+- **Tabs:** Today, Notes, Family as words along the bottom; the current one in ink and semibold.
 - **NoteText:** each part's label in muted small type, its text in the reading serif; empty parts are not shown.
 
 ## Rules

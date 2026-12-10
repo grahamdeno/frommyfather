@@ -44,7 +44,7 @@
 
 | Out of 1.0 | Why |
 |---|---|
-| Books, Book One, dated replies, Keep | 1.1. The data format already holds `bookID` and `replyTo` |
+| Books, Book One | 1.1. The data format already holds `bookID` |
 | PDF, HTML book, print-ready PDF | 1.1 or later; plain text first |
 | Letters to one child | One shared folder means every child could read them; needs its own design |
 | Widget, Watch, iPad, voice notes, AI | Not needed to prove the practice |
@@ -89,6 +89,11 @@ The full deck is `App/Copy.swift`. Key strings:
 
 | Date | Decision | Why |
 |---|---|---|
+| 9 Dec 2026 | 1.0 scope revised: no prompts (a blank page; long notes are offered a title), Answer (dated answers under the original, never changing it), Keep (kept notes come back more often), the cleaned-up design (plain word actions, three tabs: Today, Notes, Family). Shelf and books, Book One, closing a book and the printed volume move to 1.1 | Graham found the prompts got in the way of how he writes; mockups of 9 Dec 2026 |
+| 9 Dec 2026 | Stored format version 2: optional `title` and `kept`, and answers. Version 1 files still read; build 1 refuses a version 2 file instead of dropping fields | Needed for long-note titles, Keep and answers (Fable review 5) |
+| 9 Dec 2026 | Keep: a 14-day head start, and the same note never comes back twice in a row | Fable review 5: 30 days made a kept note return on almost every visit in a small notebook |
+| 9 Dec 2026 | Each answer can be edited or deleted on its own | Fable review 5 |
+| 9 Dec 2026 | An unreadable private note (key never arrived) can be deleted after unlocking, with a warning that the key may still arrive | Graham's go on Opus's recommendation |
 | 9 Dec 2026 | Private-note key stored per notebook in the Keychain; "Keep both" copies a new notebook into its own folder when the family folder belongs to an earlier one (`familyFolderName`) | Fable review 2: two notebooks on one Apple Account can't collide; a reinstall is never stuck |
 | 9 Dec 2026 | Stored format adds `notebookID`, `keyFingerprint` and each note's `timeZoneID`, before any note exists | Fable review 1: protects the family copy after a reinstall, prevents a second key, keeps the writer's own dates |
 | 9 Dec 2026 | Only For them notes come back on their own; a private note can come back after unlocking | Private text never shows unasked |

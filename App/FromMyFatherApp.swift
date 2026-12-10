@@ -38,7 +38,7 @@ struct RootView: View {
             if let message = store.loadError {
                 ErrorScreen(message: message)
             } else if store.hasStarted {
-                HomeView()
+                MainView()
             } else {
                 WelcomeView()
             }
