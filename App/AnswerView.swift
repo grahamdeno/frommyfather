@@ -125,11 +125,11 @@ struct AnswersList: View {
             .confirmationDialog(
                 Copy.Answer.deleteConfirm,
                 isPresented: Binding(get: { deletingAnswer != nil }, set: { if !$0 { deletingAnswer = nil } }),
-                titleVisibility: .visible
-            ) {
+                titleVisibility: .visible,
+                presenting: deletingAnswer
+            ) { answer in
                 Button(Copy.Notes.delete, role: .destructive) {
-                    if let answer = deletingAnswer { store.delete(answer.id) }
-                    deletingAnswer = nil
+                    store.delete(answer.id)
                 }
             }
         }

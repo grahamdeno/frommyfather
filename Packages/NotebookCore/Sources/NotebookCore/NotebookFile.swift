@@ -12,6 +12,11 @@ public enum NotebookFile {
         if notebook.notes.contains(where: { $0.audience == .private && (!$0.parts.isEmpty || $0.sealed == nil || $0.title != nil) }) {
             throw NotebookFileError.unsealedPrivateNote
         }
+        // Nor is a For them answer to a private note: it would leave the private note's thread readable.
+        let privateIDs = Set(notebook.notes.filter { $0.audience == .private }.map(\.id))
+        if notebook.notes.contains(where: { $0.audience == .forThem && $0.replyTo.map(privateIDs.contains) == true }) {
+            throw NotebookFileError.unsealedPrivateNote
+        }
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         encoder.dateEncodingStrategy = .iso8601

@@ -27,3 +27,5 @@ Report: anything that looked wrong, any step that took more than one try, and wh
 16. Opening a new note puts the cursor in the page straight away.
 17. At the largest text size (Settings, Accessibility, Display and Text Size), the Answer, Keep, Edit and Delete words wrap into a column instead of clipping.
 18. Make a note with an answer Private, then open the family folder: neither appears.
+19. Under Notes, open a note with an answer: edit the answer, then delete it. The note stays.
+20. Open one of your build 1 morning or evening notes and edit it: its labelled parts stay.

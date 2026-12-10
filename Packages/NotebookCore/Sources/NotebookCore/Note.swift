@@ -31,7 +31,7 @@ public struct NotePart: Codable, Equatable, Sendable {
 
 /// A note as the app stores it. For a `private` note, `parts` is empty and `sealed` holds the encrypted parts.
 ///
-/// `bookID` and `replyTo` are unused in 1.0. They exist so Books and dated replies (1.1) need no data migration.
+/// `bookID` is unused in 1.0; it exists so Books (1.1) need no data migration. `replyTo` marks an answer.
 public struct Note: Codable, Identifiable, Equatable, Sendable {
     public var id: UUID
     public var createdAt: Date

@@ -148,7 +148,7 @@ final class NotebookCoreTests: XCTestCase {
     }
 
     func testNewerSchemaIsRefusedNotOverwritten() throws {
-        let data = try NotebookFile.encode(Notebook(schemaVersion: 99))
+        let data = Data(#"{"schemaVersion":99,"notes":[]}"#.utf8)
         XCTAssertThrowsError(try NotebookFile.decode(data)) { error in
             XCTAssertEqual(error as? NotebookFileError, .newerSchema(99))
         }
@@ -291,7 +291,7 @@ final class NotebookCoreTests: XCTestCase {
     func testNewerSchemaIsNotReplacedByTheSecondCopy() throws {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).appendingPathComponent("notebook.json")
         try NotebookFile.save(Notebook(), to: url)
-        try NotebookFile.encode(Notebook(schemaVersion: 99)).write(to: url)
+        try Data(#"{"schemaVersion":99,"notes":[]}"#.utf8).write(to: url)
         XCTAssertThrowsError(try NotebookFile.loadWithFallback(from: url)) { error in
             XCTAssertEqual(error as? NotebookFileError, .newerSchema(99))
         }
@@ -460,5 +460,15 @@ final class NotebookCoreTests: XCTestCase {
         let reopened = try Sealer(keyData: key).open(again.notes[1].sealed!)
         XCTAssertEqual(reopened.first?.text, "Short with the kids.")
     }
-}
 
+    func testOpenAnswerUnderPrivateNoteIsNeverWritten() {
+        var secret = note("", date(2026, 3, 1), audience: .private)
+        secret.parts = []
+        secret.sealed = Data([1])
+        var answer = note("READABLE", date(2026, 3, 2))
+        answer.replyTo = secret.id
+        XCTAssertThrowsError(try NotebookFile.encode(Notebook(notes: [secret, answer]))) { error in
+            XCTAssertEqual(error as? NotebookFileError, .unsealedPrivateNote)
+        }
+    }
+}

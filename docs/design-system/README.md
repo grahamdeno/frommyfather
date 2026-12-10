@@ -12,11 +12,11 @@ Paper and ink. The app should feel like a notebook, not a dashboard.
 | Accent (oxblood, the one warning and action color) | #7A2E2A | #D28A82 | 8.1 / 6.4 |
 | Rule (borders) | #D9D0C1 | #3A3631 | decorative only |
 
-Text on accent buttons uses Ground: 8.1 light, 6.4 dark. Every pair passes WCAG AA.
+Actions are accent-colored words on the ground: 8.1 light, 6.4 dark. Every pair passes WCAG AA.
 
 - **Type:** New York (system serif) for writing and reading (`.body`, `.title3`, `.largeTitle`), San Francisco for
   labels and actions (`.subheadline`, `.headline`). Dynamic Type styles only.
-- **Spacing:** 20 pt page padding; 12 to 28 pt between groups.
+- **Spacing:** 28 pt page padding; 12 to 28 pt between groups.
 - **Corners:** 10 pt.
 - **Motion:** none beyond system transitions. One success haptic on Save.
 
