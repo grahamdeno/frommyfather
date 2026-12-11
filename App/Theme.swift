@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Design tokens. Source of truth: docs/design-system/README.md.
-/// Paper and ink: warm light ground, dark brown ink, one oxblood accent. System serif (New York) for writing and
+/// Paper and ink: warm light ground, deep indigo ink, one ink-blue accent. System serif (New York) for writing and
 /// reading, system sans for labels. All text uses Dynamic Type styles so it grows with the person's text size.
 enum Theme {
     static let ground = Color("Ground")
