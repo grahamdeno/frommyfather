@@ -1,4 +1,4 @@
-# From My Father design system (version 1, 9 Dec 2026)
+# From My Father design system (version 2, 11 Dec 2026)
 
 Paper and ink. The app should feel like a notebook, not a dashboard.
 
@@ -6,13 +6,14 @@ Paper and ink. The app should feel like a notebook, not a dashboard.
 
 | Role | Light | Dark | Contrast on ground |
 |---|---|---|---|
-| Ground | #F4EFE6 | #1C1A17 | |
-| Ink (text) | #2A2622 | #ECE6DA | 13.1 / 14.0 |
-| Muted (labels) | #6B6359 | #A89F91 | 5.2 / 6.6 |
-| Accent (oxblood, the one warning and action color) | #7A2E2A | #D28A82 | 8.1 / 6.4 |
-| Rule (borders) | #D9D0C1 | #3A3631 | decorative only |
+| Ground | #F4F1EA | #16151F | |
+| Ink (text) | #1F1E3A | #E9E7F2 | 14.3 / 14.8 |
+| Muted (labels) | #5F6878 | #9AA2B4 | 5.0 / 7.1 |
+| Accent (ink blue, the one action and warning color) | #2E4B7C | #93AEDD | 7.7 / 8.0 |
+| Rule (borders) | #D9D4C8 | #2F2E3C | decorative only |
 
-Actions are accent-colored words on the ground: 8.1 light, 6.4 dark. Every pair passes WCAG AA.
+Actions are accent-colored words on the ground: 7.7 light, 8.0 dark. Every pair passes WCAG AA. The accent is never
+the only signal: the words say what it means. Ink matches the app icon's background.
 
 - **Type:** New York (system serif) for writing and reading (`.body`, `.title3`, `.largeTitle`), San Francisco for
   labels and actions (`.subheadline`, `.headline`). Dynamic Type styles only.
@@ -40,5 +41,8 @@ Source: `App/Theme.swift`, `App/Assets.xcassets`.
 
 ## Icon
 
-Version 1 placeholder: a cream notebook with a gold ribbon on oxblood (`App/Assets.xcassets/AppIcon.appiconset`).
-Options go on the design canvas before 1.0 ships; Graham picks.
+The app icon (chosen by Graham, 11 Dec 2026): a frosted glass vertical scroll, like the ones Marcus Aurelius wrote
+on, with gold knobs and a warm glow, on the Ink background (#1F1E3A). `App/Assets.xcassets/AppIcon.appiconset` holds
+three 1024 px images: the default (no transparency), dark (transparent background, as Apple asks, so the system's
+dark background shows through) and tinted (grayscale). iOS applies the corner mask; the images are square and full
+bleed.

@@ -89,6 +89,7 @@ The full deck is `App/Copy.swift`. Key strings:
 
 | Date | Decision | Why |
 |---|---|---|
+| 11 Dec 2026 | Ink palette (indigo ink, ink-blue accent) in place of oxblood, and the scroll app icon | Graham's choice; the icon's background is the palette's Ink |
 | 9 Dec 2026 | 1.0 scope revised: no prompts (a blank page; long notes are offered a title), Answer (dated answers under the original, never changing it), Keep (kept notes come back more often), the cleaned-up design (plain word actions, three tabs: Today, Notes, Family). Shelf and books, Book One, closing a book and the printed volume move to 1.1 | Graham found the prompts got in the way of how he writes; mockups of 9 Dec 2026 |
 | 9 Dec 2026 | Stored format version 2: optional `title` and `kept`, and answers. Version 1 files still read; build 1 refuses a version 2 file instead of dropping fields | Needed for long-note titles, Keep and answers (Fable review 5) |
 | 9 Dec 2026 | Keep: a 14-day head start, and the same note never comes back twice in a row | Fable review 5: 30 days made a kept note return on almost every visit in a small notebook |
@@ -113,6 +114,6 @@ The full deck is `App/Copy.swift`. Key strings:
 - [ ] Grok: name check, repo, identifiers, App Store Connect record, secrets (Grok).
 - [ ] Push the first branch and open the PR; CI compiles and tests on a Mac for the first time (Opus).
 - [ ] Independent review of the build, focused on sealing, export and data safety (Fable).
-- [ ] App icon options on the canvas; Graham picks (Opus).
+- [x] App icon: the frosted glass vertical scroll, chosen by Graham 11 Dec 2026.
 - [ ] First test build on Graham's test build go (Graham, then Opus starts the workflow).
 - [ ] 30 days of real use, then Stages 5 and 6 (Graham, Opus).
