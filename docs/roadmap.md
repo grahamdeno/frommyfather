@@ -46,6 +46,8 @@ rules and item format live there and aren't repeated here.
   4. Private notes sealed, unlocked with Face ID or passcode.
   5. Plain-text family copy to iCloud Drive with the last copy's status.
   6. The For your family page.
+  7. Epic 2, the writing revision (9 Dec 2026).
+  8. Epic 3, the design review fixes (11 Dec 2026).
 - **Purchases approved:** none.
 - **Go-aheads:** merge none yet; test build none yet; ship none yet.
 
@@ -76,6 +78,8 @@ As a writer, I want fixed morning and evening prompts so that writing takes a mi
 - Given an evening note with only Tomorrow filled, then only that prompt and its text are copied for the family.
 
 #### 1.3 A past note comes back
+Superseded on 11 Dec 2026 by story 3.2 (one note a day). The criteria below describe builds 1 to 3.
+
 As a writer, I want one of my past notes to come back each visit so that my own words stay alive.
 - Given notes from before today, when the app becomes active after being in the background, then one comes back:
   never-returned first, then the one returned longest ago, ties to the older note.
@@ -139,6 +143,74 @@ As a writer, I want to keep a note so that it comes back more often.
 - Actions are plain words; Today, Notes and Family as three words at the bottom; the note that came back is first on Today.
 
 **Out of scope:** Shelf and books, Book One, closing a book, the printed volume (1.1).
+
+### 3. Epic: 1.0 design review fixes (approved 11 Dec 2026)
+
+**Goal:** writing is never lost, the returning note is a daily moment, and the family side is visible.
+
+**Context:** outside design review of 11 Dec 2026 (docs/audit/design-review-1.md), approved by Graham the same day.
+Joins the frozen 1.0 scope. Story 3.2 replaces the criteria of story 1.3.
+
+#### 3.1 Protect the writing
+As a writer, I want my unsaved words kept so that one tap or an app switch never loses them.
+- Given text in a note or answer, when I tap Cancel, then it asks "Discard this note?" (or answer, or changes) first.
+- Given the app is closed in the background mid-note, when I reopen it and open the same sheet, then the draft is
+  back. A private draft is stored sealed with the private-note key; with no key yet it is kept only while the app is
+  open, never in the clear.
+- Given a private draft and private notes locked, then the sheet says so and offers Unlock before showing it.
+- Given I am writing private text and the app locks, when I come back, then the text is still there behind a cover,
+  and Unlock shows it again.
+- Drafts are never copied to the family folder and are not part of the notebook file (no format change).
+
+#### 3.2 One note a day
+As a writer, I want one past note each day, chosen when I first see Today, so that I actually read it.
+- Given a new day, when Today first shows, then one note is chosen and recorded; reopening the app or unlocking
+  private notes does not change it that day (NotebookCore `Returns.today`).
+- Given a note written on today's date in an earlier year, then it comes first; 29 February counts as 28 February in
+  other years. Otherwise the existing order applies, including Keep's head start.
+- Given a returned note, then one line says "From you, [a year ago today]", with the full date beneath (`Ago`).
+- It fades in over 0.6 s; with Reduce Motion on it simply appears.
+- No change to the stored format.
+
+#### 3.3 Accent and chosen state
+- The accent is #336BCC light, #4B80DD dark: AA on the ground and at least 3:1 against the ink in both modes.
+- Chosen states are underlined in the accent: the current place, Kept, and For them or Private.
+- Problems are shown in ink, first sentence semibold. The accent marks actions only.
+- Increase Contrast versions of Accent, Muted and Rule.
+
+#### 3.4 The family files
+- The readme uses the approved text: the name in place of pronouns, what "Answered" lines are, copy the folder
+  within three years, private notes as the writer's choice.
+- Titles appear as written, not in capitals.
+- The Legacy Contact text adds the three-year line.
+
+#### 3.5 Show the family side
+- "Read it as they will" opens the readme and this year's file in the system preview.
+- The Legacy Contact section is first on Family until "I've added a Legacy Contact" is tapped; stored on the phone
+  outside the notebook; no reminders.
+
+#### 3.6 Large text and VoiceOver
+- The bottom words are a tab bar to VoiceOver, stop growing at the first accessibility size and show the
+  large-content view.
+- At accessibility sizes the audience picker moves into the page; the footer holds only Cancel and Save.
+- Keep reports its state; every screen has a title or header.
+
+#### 3.7 Reading and finding
+- Notes sized by shape, paragraphs spaced, Read on for long notes on Today, no italics, serif place headings, 28 pt
+  padding, underlined fields.
+- Year and month headings in Notes. "Written today" on Today.
+- Each place keeps its state; tapping the current place returns to its top.
+
+#### 3.8 Fit and words
+- Writing Tools off in writing fields. Private text covered whenever the app is not active. Soft haptic on Save.
+- Save and Cancel in the footer; the page shows its date. Delete set apart from Edit.
+- Keep explains itself once. Copy per the design review's table (docs/plan.md copy deck).
+
+**Out of scope:** search, widget, App Intent, age on notes, books, icon redraw, editing only on the day written,
+Keep in the family files.
+
+**Steps:** build (Opus, at Graham's request in the Product chat, 12 Dec 2026); independent review (Fable); merge and
+one test build on Graham's go of 11 Dec 2026 ("get it all to TestFlight").
 
 ## Small follow-ups
 

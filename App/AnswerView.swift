@@ -1,90 +1,157 @@
 import NotebookCore
 import SwiftUI
 
-/// Answering a past note. The original never changes; answers stack under it, dated.
+/// Answering a past note. The note is shown as it is; answers stack under it, dated.
+/// Unsaved writing is kept as a draft, sealed when private, so neither Cancel nor leaving the app loses it.
 struct AnswerView: View {
     @Environment(NotebookStore.self) private var store
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var phase
+    @Environment(\.dynamicTypeSize) private var typeSize
     let original: Note
 
     @State private var text = ""
     @State private var audience: Audience = .forThem
+    @State private var prepared = false
+    @State private var draftLocked = false
+    @State private var confirmDiscard = false
+    @State private var epoch = 0
     @FocusState private var focused: Bool
 
+    private var draftKey: String { NotebookStore.draftKey(answering: original) }
+    private var effectiveAudience: Audience { original.audience == .private ? .private : audience }
+    private var isBlank: Bool { text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 20) {
-                    Text(Dates.long(original.createdAt)).font(Theme.label).foregroundStyle(Theme.muted)
-                    if let title = store.title(of: original) {
-                        Text(title).font(Theme.title).foregroundStyle(Theme.ink)
-                    }
-                    if let parts = store.parts(of: original) {
-                        NoteText(parts: parts, selectable: original.audience == .forThem)
-                    }
-                    AnswersList(note: original)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                Text(Dates.long(original.createdAt))
+                    .font(Theme.label)
+                    .foregroundStyle(Theme.muted)
+                    .accessibilityAddTraits(.isHeader)
+                if let title = store.title(of: original) {
+                    Text(title).font(Theme.title).foregroundStyle(Theme.ink)
+                }
+                if let parts = store.parts(of: original) {
+                    NoteText(parts: parts, selectable: original.audience == .forThem)
+                }
+                AnswersList(note: original)
+                if draftLocked {
+                    Text(Copy.Write.privateDraftLocked).font(Theme.reading).foregroundStyle(Theme.ink)
+                    UnlockButton()
+                } else {
                     VStack(alignment: .leading, spacing: 6) {
-                        Text(Copy.Answer.answered(Copy.Answer.now)).font(Theme.label).foregroundStyle(Theme.muted)
+                        Text(Copy.Answer.answeringNow).font(Theme.label).foregroundStyle(Theme.muted)
                         TextField(Copy.Answer.placeholder, text: $text, axis: .vertical)
                             .font(Theme.reading)
                             .foregroundStyle(Theme.ink)
                             .lineLimit(4...)
                             .focused($focused)
+                            .writingToolsBehavior(.disabled)
                             .accessibilityLabel(Copy.Answer.label)
                     }
                     .padding(.leading, 16)
                     .overlay(alignment: .leading) { Theme.accent.frame(width: 2).accessibilityHidden(true) }
                 }
-                .padding(.horizontal, 28)
-                .padding(.top, 12)
-                .padding(.bottom, 24)
-            }
-            .scrollDismissesKeyboard(.interactively)
-            .safeAreaInset(edge: .bottom) {
+                // Hints live with the page, not in the footer, so the footer never covers the writing.
                 VStack(alignment: .leading, spacing: 6) {
-                    Rule()
-                    if let error = store.saveError {
-                        Text(error).font(Theme.label).foregroundStyle(Theme.accent)
-                    }
                     if original.audience == .private {
                         Text(Copy.Answer.privateNote).font(Theme.label).foregroundStyle(Theme.muted)
                     } else {
-                        AudiencePicker(audience: $audience)
+                        if typeSize.isAccessibilitySize { AudiencePicker(audience: $audience) }
+                        AudienceHint(audience: audience)
                     }
                     Text(Copy.Answer.hint).font(.footnote).foregroundStyle(Theme.muted)
                 }
-                .padding(.horizontal, 28)
-                .padding(.bottom, 8)
-                .background(Theme.ground)
             }
-            .background(Theme.ground.ignoresSafeArea())
-            .navigationTitle(Copy.Answer.title)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(Copy.Write.cancel) { dismiss() }
+            .padding(.horizontal, 28)
+            .padding(.top, 24)
+            .padding(.bottom, 24)
+        }
+        .scrollDismissesKeyboard(.interactively)
+        .safeAreaInset(edge: .bottom) {
+            VStack(alignment: .leading, spacing: 6) {
+                Rule()
+                if let error = store.saveError {
+                    ProblemText(message: error, font: Theme.label)
                 }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(Copy.Answer.save) {
-                        if store.answer(original, audience: audience, text: text) {
-                            Haptics.saved()
-                            dismiss()
-                        }
-                    }
-                    .fontWeight(.semibold)
-                    .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                if original.audience != .private && !typeSize.isAccessibilitySize {
+                    AudiencePicker(audience: $audience)
                 }
+                WritingActions(saveTitle: Copy.Answer.save, canSave: !isBlank && !draftLocked, cancel: cancel, save: save)
             }
-            .onAppear {
-                store.clearSaveError()
-                audience = original.audience
-                focused = true
-            }
-            .onChange(of: store.privateUnlocked) { _, unlocked in
-                if !unlocked, original.audience == .private { dismiss() }
+            .padding(.horizontal, 28)
+            .padding(.bottom, 8)
+            .background(Theme.ground)
+        }
+        .background(Theme.ground.ignoresSafeArea())
+        .onAppear(perform: prepare)
+        .onChange(of: text) { _, _ in keepDraft() }
+        .onChange(of: audience) { _, _ in keepDraft() }
+        .onChange(of: phase) { _, now in
+            if now != .active, prepared, !draftLocked {
+                store.storeDraft(draftKey, audience: effectiveAudience, text: text, title: "")
             }
         }
-        .interactiveDismissDisabled(!text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+        .onChange(of: store.privateUnlocked) { _, unlocked in
+            guard unlocked else { return }
+            epoch = store.lockEpoch
+            if draftLocked { restoreDraft() }
+        }
+        .privacyCover(showsPrivate: effectiveAudience == .private, openedAtEpoch: epoch)
+        .interactiveDismissDisabled(true)
+        .confirmationDialog(Copy.Write.discardAnswer, isPresented: $confirmDiscard, titleVisibility: .visible) {
+            Button(Copy.Write.discard, role: .destructive) {
+                store.clearDraft(draftKey)
+                dismiss()
+            }
+            Button(Copy.Write.keepWriting, role: .cancel) {}
+        }
+    }
+
+    private func prepare() {
+        guard !prepared else { return }
+        store.clearSaveError()
+        epoch = store.lockEpoch
+        audience = original.audience
+        restoreDraft()
+        prepared = true
+        if !draftLocked { focused = true }
+    }
+
+    private func restoreDraft() {
+        switch store.draft(draftKey) {
+        case .none:
+            draftLocked = false
+        case .locked:
+            draftLocked = true
+        case let .ready(savedAudience, savedText, _):
+            draftLocked = false
+            text = savedText
+            if original.audience != .private { audience = savedAudience }
+        }
+    }
+
+    private func keepDraft() {
+        guard prepared, !draftLocked else { return }
+        store.keepDraft(draftKey, audience: effectiveAudience, text: text, title: "")
+    }
+
+    private func cancel() {
+        if isBlank {
+            store.clearDraft(draftKey)
+            dismiss()
+        } else {
+            confirmDiscard = true
+        }
+    }
+
+    private func save() {
+        if store.answer(original, audience: audience, text: text) {
+            store.clearDraft(draftKey)
+            Haptics.saved()
+            dismiss()
+        }
     }
 }
 

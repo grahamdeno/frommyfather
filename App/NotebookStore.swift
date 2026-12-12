@@ -18,6 +18,12 @@ final class NotebookStore {
     /// A one-time notice on Home, for example after recovering the previous copy of the notebook.
     private(set) var notice: String?
     private(set) var unlockMessage: String?
+    /// Goes up each time private notes lock because the app left the screen. An open sheet holding private writing
+    /// compares it with the value it opened at, and covers its text until private notes are unlocked again.
+    private(set) var lockEpoch = 0
+    /// True once, after the first Keep ever, so the screen can say once what Keep does.
+    private(set) var keepTip = false
+    private(set) var legacyContactAdded = false
 
     private let fileURL: URL
     private let defaults: UserDefaults
@@ -28,11 +34,11 @@ final class NotebookStore {
     @ObservationIgnored private var copyChain: Task<Void, Never>?
     /// iCloud's listing of the family folder, fetched once per launch before the folder can be claimed.
     @ObservationIgnored private var iCloudNames: Set<String>?
-    /// True at launch and after the app went to the background. Face ID briefly makes the app inactive, and that
-    /// must not swap the note that came back.
-    @ObservationIgnored private var needsReturn = true
+    @ObservationIgnored private var draftTasks: [String: Task<Void, Never>] = [:]
 
     static let lastExportKey = "lastFamilyExport"
+    static let keepExplainedKey = "keepExplained"
+    static let legacyContactKey = "legacyContactAdded"
 
     enum KeyProblem: Error {
         case waitingForKeychain
@@ -47,7 +53,10 @@ final class NotebookStore {
         if let data = defaults.data(forKey: Self.lastExportKey) {
             lastExport = try? JSONDecoder().decode(FamilyFolder.Result.self, from: data)
         }
+        legacyContactAdded = defaults.bool(forKey: Self.legacyContactKey)
     }
+
+    private var draftsURL: URL { fileURL.deletingLastPathComponent().appendingPathComponent("drafts.json") }
 
     var hasStarted: Bool { notebook.familyName != nil }
 
@@ -171,7 +180,22 @@ final class NotebookStore {
         if !persist() {
             notebook = before
             saveError = Copy.Errors.cannotSave
+            return
         }
+        if notebook.notes[index].isKept, !defaults.bool(forKey: Self.keepExplainedKey) {
+            defaults.set(true, forKey: Self.keepExplainedKey)
+            keepTip = true
+        }
+    }
+
+    func setLegacyContactAdded(_ added: Bool) {
+        legacyContactAdded = added
+        defaults.set(added, forKey: Self.legacyContactKey)
+    }
+
+    /// Notes (not answers) written today, newest first.
+    func writtenToday(now: Date = Date()) -> [Note] {
+        originalsNewestFirst.filter { Calendar.current.isDate($0.createdAt, inSameDayAs: now) }
     }
 
     @discardableResult
@@ -214,6 +238,8 @@ final class NotebookStore {
         saveError = nil
         opened[id] = nil
         if returnedID == id { returnedID = nil }
+        clearDraft("edit." + id.uuidString)
+        clearDraft("answer." + id.uuidString)
         return true
     }
 
@@ -334,8 +360,9 @@ final class NotebookStore {
         if privateUnlocked, privateNotesUnreadable {
             unlockMessage = Copy.Private.keyMissing
         }
+        // Unlocking never swaps today's note; it only lets a private note come back when none has today.
         if privateUnlocked, returnedID == nil {
-            chooseReturn()
+            showToday()
         }
     }
 
@@ -347,18 +374,19 @@ final class NotebookStore {
     // MARK: Coming back
 
     func didEnterBackground() {
-        needsReturn = true
         lockPrivate()
+        lockEpoch += 1
+        keepTip = false
     }
 
-    /// Called when the app becomes active. Picks a past note once per visit and records that it came back.
-    func becameActive(now: Date = Date()) {
-        guard needsReturn else { return }
-        needsReturn = false
-        chooseReturn(now: now)
-    }
-
-    func chooseReturn(now: Date = Date()) {
+    /// Called whenever Today is on screen. One note a day: the first time Today shows on a given day a note is
+    /// chosen and recorded; after that the same note stays until tomorrow.
+    func showToday(now: Date = Date()) {
+        guard loadError == nil, hasStarted else { return }
+        if let chosen = Returns.today(from: notebook.notes, now: now) {
+            returnedID = chosen.id
+            return
+        }
         guard let pick = Returns.pick(from: notebook.notes, now: now, privateUnlocked: privateUnlocked),
               let index = notebook.notes.firstIndex(where: { $0.id == pick.id }) else {
             returnedID = nil
@@ -368,6 +396,93 @@ final class NotebookStore {
         returnedID = pick.id
         persist()
     }
+
+    // MARK: Drafts
+
+    /// Unsaved writing, kept on this phone so that closing the app never loses it. A private draft is sealed with the
+    /// private-note key; if no key exists yet, it is kept only while the app is open. Drafts are never copied to the
+    /// family folder and are not part of the notebook file.
+    struct Draft: Codable {
+        var audience: Audience
+        var text: String?
+        var title: String?
+        var sealed: Data?
+    }
+
+    enum DraftState {
+        case none
+        case ready(audience: Audience, text: String, title: String)
+        case locked
+    }
+
+    private func readDrafts() -> [String: Draft] {
+        guard let data = try? Data(contentsOf: draftsURL) else { return [:] }
+        return (try? JSONDecoder().decode([String: Draft].self, from: data)) ?? [:]
+    }
+
+    private func writeDrafts(_ drafts: [String: Draft]) {
+        if drafts.isEmpty {
+            try? FileManager.default.removeItem(at: draftsURL)
+            return
+        }
+        guard let data = try? JSONEncoder().encode(drafts) else { return }
+        try? FileManager.default.createDirectory(at: draftsURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? data.write(to: draftsURL, options: [.atomic, .completeFileProtection])
+    }
+
+    func draft(_ key: String) -> DraftState {
+        guard let draft = readDrafts()[key] else { return .none }
+        if draft.audience == .forThem {
+            return .ready(audience: .forThem, text: draft.text ?? "", title: draft.title ?? "")
+        }
+        guard privateUnlocked else { return .locked }
+        guard let sealed = draft.sealed, let sealer = sealerForReading(), let parts = try? sealer.open(sealed) else {
+            return .none
+        }
+        let split = NoteSealing.split(parts)
+        return .ready(audience: .private, text: split.parts.first?.text ?? "", title: split.title ?? "")
+    }
+
+    /// Keeps the draft for `key` shortly after the last change. Blank text clears it.
+    func keepDraft(_ key: String, audience: Audience, text: String, title: String) {
+        draftTasks[key]?.cancel()
+        draftTasks[key] = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(600))
+            guard !Task.isCancelled else { return }
+            self?.storeDraft(key, audience: audience, text: text, title: title)
+        }
+    }
+
+    /// Writes the draft at once, for example when the app is leaving the screen.
+    func storeDraft(_ key: String, audience: Audience, text: String, title: String) {
+        draftTasks[key]?.cancel()
+        draftTasks[key] = nil
+        var drafts = readDrafts()
+        if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            drafts[key] = nil
+        } else if audience == .forThem {
+            drafts[key] = Draft(audience: .forThem, text: text, title: Note.cleanTitle(title))
+        } else if let sealer = sealerForReading(),
+                  let sealed = try? sealer.seal(Self.openedForm(title: title, parts: [NotePart(text: text)])) {
+            drafts[key] = Draft(audience: .private, sealed: sealed)
+        } else {
+            // No key yet: never write private text in the clear. Drop any older version of this draft.
+            drafts[key] = nil
+        }
+        writeDrafts(drafts)
+    }
+
+    func clearDraft(_ key: String) {
+        draftTasks[key]?.cancel()
+        draftTasks[key] = nil
+        var drafts = readDrafts()
+        guard drafts[key] != nil else { return }
+        drafts[key] = nil
+        writeDrafts(drafts)
+    }
+
+    static func draftKey(editing: Note?) -> String { editing.map { "edit." + $0.id.uuidString } ?? "new" }
+    static func draftKey(answering: Note) -> String { "answer." + answering.id.uuidString }
 
     // MARK: Family copy
 

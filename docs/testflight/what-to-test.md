@@ -29,3 +29,15 @@ Report: anything that looked wrong, any step that took more than one try, and wh
 18. Make a note with an answer Private, then open the family folder: neither appears.
 19. Under Notes, open a note with an answer: edit the answer, then delete it. The note stays.
 20. Open one of your build 1 morning or evening notes and edit it: its labelled parts stay.
+
+## Build 4 (design review fixes)
+
+21. Today shows one past note. Leave the app and come back several times: it stays the same until tomorrow.
+22. Start a note, leave the app, swipe it away in the app switcher, open the app and tap "Write to yourself.": the text is back.
+23. Start a Private note, leave the app for a moment and come back: the text is covered; Unlock shows it again, unchanged.
+24. With private notes unlocked, open the app switcher: the app's picture shows a blank page, not your notes.
+25. Tap Cancel on a note with text: it asks before discarding.
+26. Answer and Keep look different: Answer is blue, Keep is ink; Kept is underlined. Check in light and dark.
+27. Family: "Read it as they will" opens Read this first and this year's notes. Read the readme once.
+28. At the largest text size, the words at the bottom stay readable (hold one to see it large), and while writing the footer never covers the text.
+29. A long note on Today shows its opening and Read on.
