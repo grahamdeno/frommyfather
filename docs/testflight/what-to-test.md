@@ -49,3 +49,4 @@ Report: anything that looked wrong, any step that took more than one try, and wh
 32. Cancel Face ID at the lock: Unlock stays on screen and nothing behind it shows or can be tapped.
 33. Start writing a note, leave the app, come back: the sheet is covered; after Face ID the text is still there.
 34. Turn off the lock on Family: the app opens without Face ID next time.
+35. Lock on: open "Read it as they will", go to the home screen, look at the app switcher (no notes visible), come back and cancel Face ID: nothing readable behind the lock.

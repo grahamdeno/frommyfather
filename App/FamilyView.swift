@@ -102,7 +102,15 @@ struct FamilyView: View {
             guard !Task.isCancelled else { return }
             saveName()
         }
-        .onChange(of: phase) { _, now in if now != .active { saveName() } }
+        .onChange(of: phase) { _, now in
+            guard now != .active else { return }
+            saveName()
+            // With the lock on, the preview closes before iOS takes the app switcher picture.
+            if store.appLockEnabled, previewURL != nil {
+                previewURL = nil
+                removePreviewFiles()
+            }
+        }
         // The system preview sits above every cover, so it closes when the app lock comes up.
         .onChange(of: store.appLocked) { _, locked in
             if locked {
