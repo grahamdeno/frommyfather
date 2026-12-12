@@ -195,11 +195,13 @@ struct ReturnedNote: View {
                 }
             } else if store.privateNotesWaiting() {
                 Text(Copy.Home.privateWaiting).font(Theme.reading).foregroundStyle(Theme.muted)
+                    .accessibilityAddTraits(.isHeader)
                 UnlockButton()
             } else {
                 Text(Copy.Home.emptyReturn)
                     .font(Theme.reading)
                     .foregroundStyle(Theme.muted)
+                    .accessibilityAddTraits(.isHeader)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

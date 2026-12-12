@@ -207,7 +207,7 @@ final class NotebookStore {
         draft.parts = parts
         draft.title = draft.isAnswer ? nil : Self.cleanTitle(title)
         draft.editedAt = Note.wholeSecond(Date())
-        return commit(text: Self.openedForm(title: draft.title, parts: parts)) { notebook in
+        let saved = commit(text: Self.openedForm(title: draft.title, parts: parts)) { notebook in
             let stored = try self.prepare(draft, notebook: &notebook)
             notebook.notes[index] = stored
             // A note that becomes private seals its For them answers in the same save, so none stays readable.
@@ -222,6 +222,11 @@ final class NotebookStore {
             }
             return stored.id
         }
+        if saved, notebook.notes.first(where: { $0.id == id })?.audience == .private {
+            let answerIDs = notebook.notes.filter { $0.replyTo == id }.map { "edit." + $0.id.uuidString }
+            sealDrafts(["answer." + id.uuidString] + answerIDs)
+        }
+        return saved
     }
 
     /// Returns false, changes nothing, and sets `saveError` if the deletion could not be saved.
@@ -432,44 +437,67 @@ final class NotebookStore {
 
     func draft(_ key: String) -> DraftState {
         guard let draft = readDrafts()[key] else { return .none }
-        if draft.audience == .forThem {
-            return .ready(audience: .forThem, text: draft.text ?? "", title: draft.title ?? "")
+        guard let sealed = draft.sealed else {
+            return .ready(audience: draft.audience, text: draft.text ?? "", title: draft.title ?? "")
         }
         guard privateUnlocked else { return .locked }
-        guard let sealed = draft.sealed, let sealer = sealerForReading(), let parts = try? sealer.open(sealed) else {
-            return .none
-        }
+        guard let sealer = sealerForReading(), let parts = try? sealer.open(sealed) else { return .none }
         let split = NoteSealing.split(parts)
-        return .ready(audience: .private, text: split.parts.first?.text ?? "", title: split.title ?? "")
+        return .ready(audience: draft.audience, text: split.parts.first?.text ?? "", title: split.title ?? "")
     }
 
-    /// Keeps the draft for `key` shortly after the last change. Blank text clears it.
-    func keepDraft(_ key: String, audience: Audience, text: String, title: String) {
+    /// True when a private draft could be kept on disk now (a private-note key exists on this phone).
+    var canSealDrafts: Bool { sealerForReading() != nil }
+
+    /// Keeps the draft for `key` shortly after the last change. Blank text clears it. `mustSeal` is true when the
+    /// text came from, or answers, a note that is private on disk, whatever the audience picker says now.
+    func keepDraft(_ key: String, audience: Audience, text: String, title: String, mustSeal: Bool = false) {
         draftTasks[key]?.cancel()
         draftTasks[key] = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(600))
             guard !Task.isCancelled else { return }
-            self?.storeDraft(key, audience: audience, text: text, title: title)
+            self?.storeDraft(key, audience: audience, text: text, title: title, mustSeal: mustSeal)
         }
     }
 
     /// Writes the draft at once, for example when the app is leaving the screen.
-    func storeDraft(_ key: String, audience: Audience, text: String, title: String) {
+    func storeDraft(_ key: String, audience: Audience, text: String, title: String, mustSeal: Bool = false) {
         draftTasks[key]?.cancel()
         draftTasks[key] = nil
         var drafts = readDrafts()
         if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             drafts[key] = nil
-        } else if audience == .forThem {
+        } else if audience == .forThem && !mustSeal {
             drafts[key] = Draft(audience: .forThem, text: text, title: Note.cleanTitle(title))
         } else if let sealer = sealerForReading(),
                   let sealed = try? sealer.seal(Self.openedForm(title: title, parts: [NotePart(text: text)])) {
-            drafts[key] = Draft(audience: .private, sealed: sealed)
+            drafts[key] = Draft(audience: audience, sealed: sealed)
         } else {
             // No key yet: never write private text in the clear. Drop any older version of this draft.
             drafts[key] = nil
         }
         writeDrafts(drafts)
+    }
+
+    /// Seals, or drops when no key can seal them, any readable drafts under these keys. Used when a note becomes
+    /// private, so a draft answering it or editing one of its answers never stays on disk in the clear.
+    private func sealDrafts(_ keys: [String]) {
+        var drafts = readDrafts()
+        var changed = false
+        for key in keys {
+            guard let draft = drafts[key], draft.sealed == nil else { continue }
+            draftTasks[key]?.cancel()
+            draftTasks[key] = nil
+            changed = true
+            let text = draft.text ?? ""
+            if let sealer = sealerForReading(),
+               let sealed = try? sealer.seal(Self.openedForm(title: draft.title, parts: [NotePart(text: text)])) {
+                drafts[key] = Draft(audience: .private, sealed: sealed)
+            } else {
+                drafts[key] = nil
+            }
+        }
+        if changed { writeDrafts(drafts) }
     }
 
     func clearDraft(_ key: String) {

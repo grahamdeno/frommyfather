@@ -16,10 +16,15 @@ struct AnswerView: View {
     @State private var draftLocked = false
     @State private var confirmDiscard = false
     @State private var epoch = 0
+    @State private var finished = false
+    @State private var confirmCloseNoKey = false
     @FocusState private var focused: Bool
 
     private var draftKey: String { NotebookStore.draftKey(answering: original) }
     private var effectiveAudience: Audience { original.audience == .private ? .private : audience }
+    private var mustSeal: Bool { original.audience == .private }
+    /// Private answers to a For them note show in this sheet while unlocked, so it is covered then too.
+    private var showsPrivate: Bool { store.privateUnlocked || effectiveAudience == .private }
     private var isBlank: Bool { text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
     var body: some View {
@@ -39,7 +44,8 @@ struct AnswerView: View {
                 if draftLocked {
                     Text(Copy.Write.privateDraftLocked).font(Theme.reading).foregroundStyle(Theme.ink)
                     UnlockButton()
-                } else {
+                }
+                Group {
                     VStack(alignment: .leading, spacing: 6) {
                         Text(Copy.Answer.answeringNow).font(Theme.label).foregroundStyle(Theme.muted)
                         TextField(Copy.Answer.placeholder, text: $text, axis: .vertical)
@@ -78,7 +84,7 @@ struct AnswerView: View {
                 if original.audience != .private && !typeSize.isAccessibilitySize {
                     AudiencePicker(audience: $audience)
                 }
-                WritingActions(saveTitle: Copy.Answer.save, canSave: !isBlank && !draftLocked, cancel: cancel, save: save)
+                WritingActions(saveTitle: Copy.Answer.save, canSave: !isBlank, cancel: cancel, save: save)
             }
             .padding(.horizontal, 28)
             .padding(.bottom, 8)
@@ -89,21 +95,29 @@ struct AnswerView: View {
         .onChange(of: text) { _, _ in keepDraft() }
         .onChange(of: audience) { _, _ in keepDraft() }
         .onChange(of: phase) { _, now in
-            if now != .active, prepared, !draftLocked {
-                store.storeDraft(draftKey, audience: effectiveAudience, text: text, title: "")
+            if now != .active, prepared, !finished, !draftLocked, !isBlank {
+                store.storeDraft(draftKey, audience: effectiveAudience, text: text, title: "", mustSeal: mustSeal)
             }
         }
+        .onChange(of: audience) { _, now in
+            if now == .private { epoch = store.lockEpoch }
+        }
+        .onChange(of: store.lockEpoch) { _, _ in focused = false }
         .onChange(of: store.privateUnlocked) { _, unlocked in
             guard unlocked else { return }
             epoch = store.lockEpoch
-            if draftLocked { restoreDraft() }
+            if draftLocked { restoreDraft(merging: true) }
         }
-        .privacyCover(showsPrivate: effectiveAudience == .private, openedAtEpoch: epoch)
+        .privacyCover(showsPrivate: showsPrivate, openedAtEpoch: epoch, close: closeFromCover)
+        .confirmationDialog(Copy.Write.closeLockedNoKey, isPresented: $confirmCloseNoKey, titleVisibility: .visible) {
+            Button(Copy.Write.closeAnyway, role: .destructive) { finish() }
+            Button(Copy.Write.keepWriting, role: .cancel) {}
+        }
         .interactiveDismissDisabled(true)
         .confirmationDialog(Copy.Write.discardAnswer, isPresented: $confirmDiscard, titleVisibility: .visible) {
             Button(Copy.Write.discard, role: .destructive) {
-                store.clearDraft(draftKey)
-                dismiss()
+                if !draftLocked { store.clearDraft(draftKey) }
+                finish()
             }
             Button(Copy.Write.keepWriting, role: .cancel) {}
         }
@@ -119,7 +133,9 @@ struct AnswerView: View {
         if !draftLocked { focused = true }
     }
 
-    private func restoreDraft() {
+    /// Brings back a kept draft. With `merging`, anything typed while it waited behind Unlock goes after it, and
+    /// the answer becomes Private.
+    private func restoreDraft(merging: Bool = false) {
         switch store.draft(draftKey) {
         case .none:
             draftLocked = false
@@ -127,30 +143,52 @@ struct AnswerView: View {
             draftLocked = true
         case let .ready(savedAudience, savedText, _):
             draftLocked = false
-            text = savedText
-            if original.audience != .private { audience = savedAudience }
+            if merging && !isBlank {
+                text = savedText + "\n\n" + text
+                if original.audience != .private { audience = .private }
+            } else {
+                text = savedText
+                if original.audience != .private { audience = savedAudience }
+            }
         }
     }
 
     private func keepDraft() {
-        guard prepared, !draftLocked else { return }
-        store.keepDraft(draftKey, audience: effectiveAudience, text: text, title: "")
+        // While a private draft waits behind Unlock, new typing isn't drafted, so it can't replace that draft.
+        guard prepared, !finished, !draftLocked else { return }
+        store.keepDraft(draftKey, audience: effectiveAudience, text: text, title: "", mustSeal: mustSeal)
     }
 
     private func cancel() {
         if isBlank {
-            store.clearDraft(draftKey)
-            dismiss()
+            if !draftLocked { store.clearDraft(draftKey) }
+            finish()
         } else {
             confirmDiscard = true
         }
     }
 
+    private func finish() {
+        finished = true
+        dismiss()
+    }
+
+    private func closeFromCover() {
+        if draftLocked || store.canSealDrafts {
+            if !draftLocked && !isBlank {
+                store.storeDraft(draftKey, audience: effectiveAudience, text: text, title: "", mustSeal: true)
+            }
+            finish()
+        } else {
+            confirmCloseNoKey = true
+        }
+    }
+
     private func save() {
         if store.answer(original, audience: audience, text: text) {
-            store.clearDraft(draftKey)
+            if !draftLocked { store.clearDraft(draftKey) }
             Haptics.saved()
-            dismiss()
+            finish()
         }
     }
 }
@@ -175,10 +213,10 @@ struct AnswersList: View {
                         if let parts = store.parts(of: answer) {
                             NoteText(parts: parts, selectable: answer.audience == .forThem)
                             if editable {
-                                ActionRow {
-                                    WordButton(title: Copy.Notes.edit) { editingAnswer = answer }
-                                    WordButton(title: Copy.Notes.delete) { deletingAnswer = answer }
-                                }
+                                // Delete sits apart from Edit, so it is never one slip away.
+                                WordButton(title: Copy.Notes.edit) { editingAnswer = answer }
+                                WordButton(title: Copy.Notes.delete) { deletingAnswer = answer }
+                                    .padding(.top, 12)
                             }
                         } else {
                             Text(Copy.Notes.privateRow).font(Theme.reading).foregroundStyle(Theme.muted)

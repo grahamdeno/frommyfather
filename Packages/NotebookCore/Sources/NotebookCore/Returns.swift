@@ -8,11 +8,11 @@ import Foundation
 /// 2. Only notes written before the start of today can come back. Answers never come back on their own; they show
 ///    under the note they answer.
 /// 3. Private notes are chosen only while private notes are unlocked.
-/// 4. A note written on today's date in an earlier year comes first. Notes from 29 February count as 28 February in
-///    other years.
+/// 4. A note written on today's date in an earlier year comes first, even if it was the last to come back. Notes from
+///    29 February count as 28 February in other years.
 /// 5. Otherwise, a note that has never come back goes first; after that, the one that came back longest ago.
 /// 6. A note marked Keep counts as having come back `keptHead` earlier than it did, so it returns more often.
-/// 7. The note that came back most recently never comes back again next, unless it is the only one.
+/// 7. Within the notes left by rule 4, the one that came back most recently is skipped, unless it is the only one.
 /// 8. Ties go to the older note.
 public enum Returns {
     public static let keptHead: TimeInterval = 14 * 24 * 60 * 60
@@ -49,12 +49,14 @@ public enum Returns {
         var candidates = notes.filter { note in
             !note.isAnswer && note.createdAt < startOfToday && (note.audience == .forThem || privateUnlocked)
         }
+        // Notes from this date in an earlier year come first; within whichever set is left, the note shown most
+        // recently is skipped unless it is the only one.
+        let anniversaries = candidates.filter { isAnniversary($0, now: now, calendar: calendar) }
+        if !anniversaries.isEmpty { candidates = anniversaries }
         let lastShown = notes.filter { $0.lastReturnedAt != nil }.max { $0.lastReturnedAt! < $1.lastReturnedAt! }
         if candidates.count > 1, let lastShown {
             candidates.removeAll { $0.id == lastShown.id }
         }
-        let anniversaries = candidates.filter { isAnniversary($0, now: now, calendar: calendar) }
-        if !anniversaries.isEmpty { candidates = anniversaries }
         func effective(_ note: Note) -> Date? {
             guard let last = note.lastReturnedAt else { return nil }
             return note.isKept ? last.addingTimeInterval(-keptHead) : last

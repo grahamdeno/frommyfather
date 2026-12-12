@@ -161,13 +161,19 @@ As a writer, I want my unsaved words kept so that one tap or an app switch never
 - Given I am writing private text and the app locks, when I come back, then the text is still there behind a cover,
   and Unlock shows it again.
 - Drafts are never copied to the family folder and are not part of the notebook file (no format change).
+- A draft of text that came from, or answers, a private note is always sealed, whatever the picker says.
+- While a private draft waits behind Unlock, a new page can still be written; on Unlock the draft comes back with
+  the new text after it, as Private. Cancel or Save never delete the waiting draft.
+- The lock cover hides the text from VoiceOver and the keyboard and offers "Close for now", which keeps a sealed
+  draft (and asks first when no key exists yet).
+- Old morning and evening notes are not drafted (Cancel still asks first). Accepted 12 Dec 2026.
 
 #### 3.2 One note a day
 As a writer, I want one past note each day, chosen when I first see Today, so that I actually read it.
 - Given a new day, when Today first shows, then one note is chosen and recorded; reopening the app or unlocking
   private notes does not change it that day (NotebookCore `Returns.today`).
-- Given a note written on today's date in an earlier year, then it comes first; 29 February counts as 28 February in
-  other years. Otherwise the existing order applies, including Keep's head start.
+- Given a note written on today's date in an earlier year, then it comes first, even if it was the last note to come
+  back; 29 February counts as 28 February in other years. Otherwise the existing order applies, including Keep's head start.
 - Given a returned note, then one line says "From you, [a year ago today]", with the full date beneath (`Ago`).
 - It fades in over 0.6 s; with Reduce Motion on it simply appears.
 - No change to the stored format.
@@ -176,7 +182,8 @@ As a writer, I want one past note each day, chosen when I first see Today, so th
 - The accent is #336BCC light, #4B80DD dark: AA on the ground and at least 3:1 against the ink in both modes.
 - Chosen states are underlined in the accent: the current place, Kept, and For them or Private.
 - Problems are shown in ink, first sentence semibold. The accent marks actions only.
-- Increase Contrast versions of Accent, Muted and Rule.
+- Increase Contrast versions of Accent, Muted and Rule. In Increase Contrast the accent is darker for contrast on the
+  ground and sits closer to the ink; the underline and weight still mark chosen states.
 
 #### 3.4 The family files
 - The readme uses the approved text: the name in place of pronouns, what "Answered" lines are, copy the folder

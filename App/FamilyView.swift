@@ -9,6 +9,7 @@ struct FamilyView: View {
     @State private var copying = false
     @State private var previewURL: URL?
     @State private var previewURLs: [URL] = []
+    @Environment(\.scenePhase) private var phase
 
     private var status: String {
         guard let last = store.lastExport else { return Copy.Family.never }
@@ -80,7 +81,7 @@ struct FamilyView: View {
                 FamilySection(heading: Copy.Family.printHeading) { Text(Copy.Family.printBody) }
                 FamilySection(heading: Copy.Family.nameLabel) {
                     UnderlinedField(placeholder: Copy.Welcome.namePlaceholder, text: $name, accessibilityLabel: Copy.Family.nameLabel)
-                        .onSubmit { store.setFamilyName(name) }
+                        .onSubmit { saveName() }
                 }
             }
             .padding(.horizontal, 28)
@@ -90,13 +91,27 @@ struct FamilyView: View {
         .navigationTitle(Copy.Family.title)
         .toolbar(.hidden, for: .navigationBar)
         .quickLookPreview($previewURL, in: previewURLs)
-        .onAppear { name = store.notebook.familyName ?? "" }
-        .onDisappear {
-            if name != (store.notebook.familyName ?? "") { store.setFamilyName(name) }
+        .onAppear {
+            name = store.notebook.familyName ?? ""
+            removePreviewFiles()
         }
+        // The three places stay alive, so the name is saved a moment after typing stops, not on leaving the page.
+        .task(id: name) {
+            try? await Task.sleep(for: .seconds(1))
+            guard !Task.isCancelled else { return }
+            saveName()
+        }
+        .onChange(of: phase) { _, now in if now != .active { saveName() } }
+        .onDisappear { saveName() }
         .onChange(of: previewURL) { _, url in
             if url == nil { removePreviewFiles() }
         }
+    }
+
+    private func saveName() {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, trimmed != (store.notebook.familyName ?? "") else { return }
+        store.setFamilyName(trimmed)
     }
 
     private var legacySection: some View {

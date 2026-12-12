@@ -505,6 +505,11 @@ final class NotebookCoreTests: XCTestCase {
         let yearAgo = note("a year ago today", date(2025, 12, 11, 22), returned: date(2026, 3, 1))
         let yesterdays = note("came back yesterday", date(2026, 5, 1), returned: date(2026, 12, 10))
         XCTAssertEqual(Returns.pick(from: [neverShown, yearAgo, yesterdays], now: now, privateUnlocked: false, calendar: calendar)?.id, yearAgo.id)
+        // Even when it was the last note to come back (an app left unused for months), its day still brings it back.
+        XCTAssertEqual(Returns.pick(from: [neverShown, yearAgo], now: now, privateUnlocked: false, calendar: calendar)?.id, yearAgo.id)
+        // Two notes from this date: the one shown most recently waits.
+        let twoYearsAgo = note("two years ago today", date(2024, 12, 11), returned: date(2026, 12, 10))
+        XCTAssertEqual(Returns.pick(from: [yearAgo, twoYearsAgo], now: now, privateUnlocked: false, calendar: calendar)?.id, yearAgo.id)
         let lockedAnniversary = note("", date(2025, 12, 11), audience: .private)
         XCTAssertEqual(Returns.pick(from: [neverShown, lockedAnniversary], now: now, privateUnlocked: false, calendar: calendar)?.id, neverShown.id)
     }

@@ -23,6 +23,8 @@ struct WriteView: View {
     @State private var draftLocked = false
     @State private var confirmDiscard = false
     @State private var epoch = 0
+    @State private var finished = false
+    @State private var confirmCloseNoKey = false
     @FocusState private var bodyFocused: Bool
 
     private var draftKey: String { NotebookStore.draftKey(editing: editing) }
@@ -32,6 +34,9 @@ struct WriteView: View {
         return store.notebook.notes.first { $0.id == parent }?.audience == .private
     }
     private var effectiveAudience: Audience { isAnswerToPrivate ? .private : audience }
+    /// True when the text came from a note that is private on disk: its draft is sealed whatever the picker says.
+    private var mustSeal: Bool { isAnswerToPrivate || editing?.audience == .private }
+    private var showsPrivate: Bool { store.privateUnlocked || effectiveAudience == .private || mustSeal }
     private var parts: [NotePart] { isLegacy ? legacyParts : [NotePart(text: text)] }
     private var showsTitle: Bool {
         guard editing?.isAnswer != true, !isLegacy else { return false }
@@ -82,7 +87,7 @@ struct WriteView: View {
                                 .accessibilityLabel(legacyParts[index].label ?? Copy.Write.bodyLabel)
                         }
                     }
-                } else if !draftLocked {
+                } else {
                     TextField(Copy.Home.writePlaceholder, text: $text, axis: .vertical)
                         .font(Theme.reading)
                         .lineSpacing(4)
@@ -112,16 +117,25 @@ struct WriteView: View {
         .onChange(of: title) { _, _ in keepDraft() }
         .onChange(of: audience) { _, _ in keepDraft() }
         .onChange(of: phase) { _, now in
-            if now != .active, prepared, !draftLocked, !isLegacy {
-                store.storeDraft(draftKey, audience: effectiveAudience, text: text, title: showsTitle ? title : "")
+            if now != .active, prepared, !finished, !draftLocked, !isLegacy, hasChanges {
+                store.storeDraft(draftKey, audience: effectiveAudience, text: text, title: showsTitle ? title : "", mustSeal: mustSeal)
             }
         }
+        .onChange(of: audience) { _, now in
+            // Choosing Private after the app has been away doesn't put the lock cover up straight away.
+            if now == .private, store.privateUnlocked || !mustSeal { epoch = store.lockEpoch }
+        }
+        .onChange(of: store.lockEpoch) { _, _ in bodyFocused = false }
         .onChange(of: store.privateUnlocked) { _, unlocked in
             guard unlocked else { return }
             epoch = store.lockEpoch
-            if draftLocked { restoreDraft() }
+            if draftLocked { restoreDraft(merging: true) }
         }
-        .privacyCover(showsPrivate: effectiveAudience == .private, openedAtEpoch: epoch)
+        .privacyCover(showsPrivate: showsPrivate, openedAtEpoch: epoch, close: closeFromCover)
+        .confirmationDialog(Copy.Write.closeLockedNoKey, isPresented: $confirmCloseNoKey, titleVisibility: .visible) {
+            Button(Copy.Write.closeAnyway, role: .destructive) { finish() }
+            Button(Copy.Write.keepWriting, role: .cancel) {}
+        }
         .interactiveDismissDisabled(true)
         .confirmationDialog(
             editing == nil ? Copy.Write.discardNote : Copy.Write.discardChanges,
@@ -129,8 +143,9 @@ struct WriteView: View {
             titleVisibility: .visible
         ) {
             Button(Copy.Write.discard, role: .destructive) {
-                store.clearDraft(draftKey)
-                dismiss()
+                // A private draft still waiting behind Unlock is never discarded with this page.
+                if !draftLocked { store.clearDraft(draftKey) }
+                finish()
             }
             Button(Copy.Write.keepWriting, role: .cancel) {}
         }
@@ -145,7 +160,7 @@ struct WriteView: View {
             if !isAnswerToPrivate && !typeSize.isAccessibilitySize {
                 AudiencePicker(audience: $audience)
             }
-            WritingActions(saveTitle: Copy.Write.save, canSave: !Note.isBlank(parts) && !draftLocked, cancel: cancel, save: save)
+            WritingActions(saveTitle: Copy.Write.save, canSave: !Note.isBlank(parts), cancel: cancel, save: save)
         }
         .padding(.horizontal, 28)
         .padding(.bottom, 8)
@@ -156,18 +171,36 @@ struct WriteView: View {
         if hasChanges && !Note.isBlank(parts) {
             confirmDiscard = true
         } else {
-            store.clearDraft(draftKey)
-            dismiss()
+            if !draftLocked { store.clearDraft(draftKey) }
+            finish()
+        }
+    }
+
+    private func finish() {
+        finished = true
+        dismiss()
+    }
+
+    /// Leaving from the lock cover keeps the writing as a sealed draft; with no key to seal it, it asks first.
+    private func closeFromCover() {
+        if draftLocked || store.canSealDrafts || isLegacy {
+            if !draftLocked && !isLegacy && hasChanges {
+                store.storeDraft(draftKey, audience: effectiveAudience, text: text, title: showsTitle ? title : "", mustSeal: true)
+            }
+            finish()
+        } else {
+            confirmCloseNoKey = true
         }
     }
 
     private func keepDraft() {
-        guard prepared, !draftLocked, !isLegacy else { return }
+        // While a private draft waits behind Unlock, new typing isn't drafted, so it can't replace that draft.
+        guard prepared, !finished, !draftLocked, !isLegacy else { return }
         if !hasChanges {
             store.clearDraft(draftKey)
             return
         }
-        store.keepDraft(draftKey, audience: effectiveAudience, text: text, title: showsTitle ? title : "")
+        store.keepDraft(draftKey, audience: effectiveAudience, text: text, title: showsTitle ? title : "", mustSeal: mustSeal)
     }
 
     private func prepare() {
@@ -196,7 +229,9 @@ struct WriteView: View {
         if editing == nil && !draftLocked { bodyFocused = true }
     }
 
-    private func restoreDraft() {
+    /// Brings back a kept draft. With `merging`, anything typed while the draft waited behind Unlock goes after it,
+    /// and the page becomes Private, so nothing is lost and nothing private is shared.
+    private func restoreDraft(merging: Bool = false) {
         guard !isLegacy else { return }
         switch store.draft(draftKey) {
         case .none:
@@ -204,10 +239,16 @@ struct WriteView: View {
         case .locked:
             draftLocked = true
         case let .ready(savedAudience, savedText, savedTitle):
+            let typed = text.trimmingCharacters(in: .whitespacesAndNewlines)
             draftLocked = false
-            text = savedText
-            title = savedTitle
-            if !isAnswerToPrivate { audience = savedAudience }
+            if merging && !typed.isEmpty && typed != startText.trimmingCharacters(in: .whitespacesAndNewlines) {
+                text = savedText + "\n\n" + text
+                if !isAnswerToPrivate { audience = .private }
+            } else {
+                text = savedText
+                if !isAnswerToPrivate { audience = savedAudience }
+            }
+            if title.isEmpty { title = savedTitle }
         }
     }
 
@@ -220,9 +261,9 @@ struct WriteView: View {
             saved = store.add(audience: audience, parts: parts, title: chosenTitle)
         }
         if saved {
-            store.clearDraft(draftKey)
+            if !draftLocked { store.clearDraft(draftKey) }
             Haptics.saved()
-            dismiss()
+            finish()
         }
     }
 }

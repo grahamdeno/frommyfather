@@ -49,8 +49,11 @@ enum Copy {
         static let discardChanges = "Discard your changes?"
         static let discard = "Discard"
         static let keepWriting = "Keep writing"
-        static let privateDraftLocked = "Private writing you started is waiting. Unlock to keep going."
+        static let privateDraftLocked = "Private writing you started is waiting. Unlock to bring it back. Anything you write now goes after it."
         static let lockedCover = "Your private writing is locked. Unlock to keep going."
+        static let closeLocked = "Close for now"
+        static let closeLockedNoKey = "This private writing can't be kept on the phone yet, so closing now loses it. Close anyway?"
+        static let closeAnyway = "Close and lose it"
     }
 
     enum Notes {
