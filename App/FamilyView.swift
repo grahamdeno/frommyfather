@@ -77,6 +77,7 @@ struct FamilyView: View {
                     Text(store.lastExport?.place == .onThisPhone ? Copy.Family.whereBodyLocal : Copy.Family.whereBody)
                 }
                 if store.legacyContactAdded { legacySection }
+                FamilySection(heading: Copy.AppLock.heading) { AppLockChoice(offer: false) }
                 FamilySection(heading: Copy.Family.privateHeading) { Text(Copy.Family.privateBody) }
                 FamilySection(heading: Copy.Family.printHeading) { Text(Copy.Family.printBody) }
                 FamilySection(heading: Copy.Family.nameLabel) {
@@ -164,6 +165,39 @@ struct FamilyView: View {
                 Text(heading).font(Theme.action).foregroundStyle(Theme.ink).accessibilityAddTraits(.isHeader)
                 content.font(.body).foregroundStyle(Theme.ink)
             }
+        }
+    }
+}
+
+/// The app lock setting, as plain words. On Welcome it is offered once; on Family it explains itself.
+struct AppLockChoice: View {
+    @Environment(NotebookStore.self) private var store
+    let offer: Bool
+    @State private var working = false
+
+    var body: some View {
+        let method = store.unlockMethodName
+        VStack(alignment: .leading, spacing: 8) {
+            Text(offer ? Copy.AppLock.welcomeOffer(method) : Copy.AppLock.body(method))
+                .font(offer ? Theme.label : .body)
+                .foregroundStyle(offer ? Theme.muted : Theme.ink)
+            if store.appLockEnabled {
+                Text(Copy.AppLock.isOn).font(Theme.label).foregroundStyle(Theme.muted)
+                WordButton(title: Copy.AppLock.turnOff) { change(false) }.disabled(working)
+            } else {
+                WordButton(title: Copy.AppLock.turnOn(method)) { change(true) }.disabled(working)
+            }
+            if let message = store.appLockMessage {
+                ProblemText(message: message, font: Theme.label)
+            }
+        }
+    }
+
+    private func change(_ on: Bool) {
+        working = true
+        Task {
+            await store.setAppLock(on)
+            working = false
         }
     }
 }

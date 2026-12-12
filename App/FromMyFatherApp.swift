@@ -21,6 +21,8 @@ struct FromMyFatherApp: App {
                     await store.exportNow()
                     time.end()
                 }
+            case .active:
+                Task { await store.promptForAppLockIfNeeded() }
             default:
                 break
             }
@@ -46,6 +48,7 @@ struct RootView: View {
         // Private notes lock as the app goes to the background; the cover stays up through that change so the app
         // switcher's picture never holds private text.
         .privacyCover(showsPrivate: store.privateUnlocked || phase == .background)
+        .task { await store.promptForAppLockIfNeeded() }
     }
 }
 
@@ -66,7 +69,8 @@ struct PrivacyCover: ViewModifier {
         return store.lockEpoch > openedAtEpoch && !store.privateUnlocked
     }
 
-    private var covered: Bool { showsPrivate && (phase != .active || lockedSinceOpen) }
+    /// The app lock covers every screen, sheets included, whatever they show.
+    private var covered: Bool { store.appLocked || (showsPrivate && (phase != .active || lockedSinceOpen)) }
 
     func body(content: Content) -> some View {
         content
@@ -78,9 +82,12 @@ struct PrivacyCover: ViewModifier {
                         Theme.ground.ignoresSafeArea()
                         if phase == .active {
                             VStack(alignment: .leading, spacing: 12) {
-                                Text(Copy.Write.lockedCover).font(Theme.reading).foregroundStyle(Theme.ink)
+                                Text(store.appLocked ? Copy.AppLock.locked : Copy.Write.lockedCover)
+                                    .font(Theme.reading)
+                                    .foregroundStyle(Theme.ink)
+                                    .accessibilityAddTraits(.isHeader)
                                 UnlockButton()
-                                if let close {
+                                if let close, !store.appLocked {
                                     WordButton(title: Copy.Write.closeLocked, action: close)
                                 }
                             }

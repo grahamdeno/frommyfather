@@ -80,6 +80,7 @@ The full deck is `App/Copy.swift`. Key strings:
 | Answer hint | Your answer goes under the note, with today's date. |
 | Discard | Discard this note? / Discard this answer? / Discard your changes? |
 | Keep, once | Kept notes come back more often. |
+| App lock | From My Father is locked. / Unlock / Lock with Face ID / The lock is on. / Turn off the lock |
 | Legacy Contact | ...Access lasts three years once Apple approves it, so tell that person to save the folder somewhere of their own. |
 | Copy failed | The last copy failed [when]. Your notes are safe in the app. Tap Copy now to try again. |
 
@@ -96,6 +97,7 @@ The full deck is `App/Copy.swift`. Key strings:
 
 | Date | Decision | Why |
 |---|---|---|
+| 12 Dec 2026 | Story 3.9, an app lock, joins 1.0: a setting off for new people, offered on Welcome; one Face ID opens the app and private notes; relocks on leaving | Graham's request, 12 Dec 2026 |
 | 11 Dec 2026 | Epic 3 (design review fixes) joins the frozen 1.0. One note a day replaces one per visit, preferring a note from this date in an earlier year. Accent #336BCC / #4B80DD, set apart from the ink. Drafts kept on the phone, sealed when private. Family readme rewritten with the three-year Legacy Contact limit. The scroll icon and Edit stay | Outside design review of 11 Dec 2026 (docs/audit/design-review-1.md), approved by Graham |
 | 11 Dec 2026 | Ink palette (indigo ink, ink-blue accent) in place of oxblood, and the scroll app icon | Graham's choice; the icon's background is the palette's Ink |
 | 9 Dec 2026 | 1.0 scope revised: no prompts (a blank page; long notes are offered a title), Answer (dated answers under the original, never changing it), Keep (kept notes come back more often), the cleaned-up design (plain word actions, three tabs: Today, Notes, Family). Shelf and books, Book One, closing a book and the printed volume move to 1.1 | Graham found the prompts got in the way of how he writes; mockups of 9 Dec 2026 |

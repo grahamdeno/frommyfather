@@ -25,6 +25,7 @@ struct WelcomeView: View {
                         .textContentType(.name)
                         .submitLabel(.done)
                 }
+                AppLockChoice(offer: true)
                 WordButton(title: Copy.Welcome.start, prominent: true) {
                     store.start(familyName: name)
                 }

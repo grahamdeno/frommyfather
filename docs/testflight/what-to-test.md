@@ -41,3 +41,11 @@ Report: anything that looked wrong, any step that took more than one try, and wh
 27. Family: "Read it as they will" opens Read this first and this year's notes. Read the readme once.
 28. At the largest text size, the words at the bottom stay readable (hold one to see it large), and while writing the footer never covers the text.
 29. A long note on Today shows its opening and Read on.
+
+## Build 5 (app lock)
+
+30. Family, Opening the app: tap Lock with Face ID. Face ID is asked for once, then it says the lock is on.
+31. Leave the app and come back: everything is covered and Face ID is asked for. After it, private notes are unlocked too.
+32. Cancel Face ID at the lock: Unlock stays on screen and nothing behind it shows or can be tapped.
+33. Start writing a note, leave the app, come back: the sheet is covered; after Face ID the text is still there.
+34. Turn off the lock on Family: the app opens without Face ID next time.

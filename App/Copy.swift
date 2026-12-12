@@ -89,6 +89,21 @@ enum Copy {
         static let deleteConfirm = "Delete this answer? It can't be brought back."
     }
 
+    enum AppLock {
+        static let locked = "From My Father is locked."
+        static let unlock = "Unlock"
+        static let reason = "Open From My Father and your private notes."
+        static let turnOnReason = "Lock From My Father."
+        static let heading = "Opening the app"
+        static func body(_ method: String) -> String { "When the lock is on, From My Father asks for \(method) each time you open it. That also unlocks your private notes, until you leave the app." }
+        static func turnOn(_ method: String) -> String { "Lock with \(method)" }
+        static let isOn = "The lock is on."
+        static let turnOff = "Turn off the lock"
+        static let noPasscode = "This phone has no passcode, so From My Father can't stay locked. Set a passcode in the Settings app to use the lock."
+        static let noPasscodeToTurnOn = "Set a passcode for this phone in the Settings app first, then turn on the lock."
+        static func welcomeOffer(_ method: String) -> String { "You can lock the app so it opens only with \(method)." }
+    }
+
     enum Private {
         static let reason = "Unlock your private notes."
         static let cancel = "Not now"

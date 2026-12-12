@@ -40,6 +40,7 @@ struct MainView: View {
         .onAppear { if place == .today { store.showToday() } }
         .onChange(of: place) { _, now in if now == .today { store.showToday() } }
         .onChange(of: phase) { _, now in if now == .active, place == .today { store.showToday() } }
+        .onChange(of: store.appLocked) { _, locked in if !locked, place == .today { store.showToday() } }
     }
 
     @ViewBuilder private func placeView(_ target: Place) -> some View {
@@ -243,7 +244,9 @@ struct UnlockButton: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            WordButton(title: Copy.Notes.unlock, prominent: true) { Task { await store.unlockPrivate() } }
+            WordButton(title: store.appLocked ? Copy.AppLock.unlock : Copy.Notes.unlock, prominent: true) {
+                Task { await store.unlockPrivate() }
+            }
             if let message = store.unlockMessage {
                 ProblemText(message: message, font: Theme.label)
             }
