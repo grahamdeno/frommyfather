@@ -19,14 +19,15 @@
   the child's life, or need an account, a server and someone to confirm a death).
   **From My Father's difference:** principles written to yourself and reread, handed on in plain files that need no app,
   account or company.
-- **Core loop:** open the app, and a past note comes back; write a morning or evening note, or a free note; mark it
-  For them or Private; the family copy updates itself.
+- **Core loop:** open the app, and today's past note is waiting; write on a blank page; mark it For them or
+  Private; the family copy updates itself. (Revised 9 and 11 Dec 2026: no prompts; one note a day.)
 
 ## User journey
 
 1. **First run:** one screen explains For them and Private, asks for the name the family should see, and Start.
 2. **First useful moment:** the first morning or evening note, saved in under a minute.
-3. **Everyday:** each visit, one past note comes back from before today. Write, or close the app.
+3. **Everyday:** one past note a day, chosen the first time Today shows; a note from this date in an earlier year
+   comes first. Write, or close the app.
 4. **After time away:** nothing to catch up on, no counts. The note that comes back is the one longest unseen.
 5. **For the family:** one page says where the files are, how a Legacy Contact reaches them, what stays private, and
    when the last copy succeeded.
@@ -70,10 +71,16 @@ The full deck is `App/Copy.swift`. Key strings:
 | App Store name | From My Father |
 | Welcome lead | A notebook you write to yourself. |
 | Audience | For them / Private |
-| Audience hint | For them is saved for your family. Private stays locked on this phone. |
-| Evening prompts | Where did you go wrong today? / What did you do well? / What did you leave undone? / Tomorrow: |
-| Morning prompt | What is ahead of you today, and how do you mean to meet it? |
-| Empty return | Your notes will start coming back to you tomorrow. |
+| Welcome body | What you write comes back to you, one note a day. Notes marked For them are also kept as plain text in your iCloud Drive, so your family can read them one day. Private notes stay locked. |
+| Audience hint | Saved for your family. / Stays locked on this phone. (the chosen one only) |
+| Returned note | From you, [a year ago today], with the full date beneath |
+| Empty return | What you write today starts coming back tomorrow. |
+| Private waiting | Your private notes are locked. Unlock them and one can come back. |
+| Title offer | Give this one a title, if you like. |
+| Answer hint | Your answer goes under the note, with today's date. |
+| Discard | Discard this note? / Discard this answer? / Discard your changes? |
+| Keep, once | Kept notes come back more often. |
+| Legacy Contact | ...Access lasts three years once Apple approves it, so tell that person to save the folder somewhere of their own. |
 | Copy failed | The last copy failed [when]. Your notes are safe in the app. Tap Copy now to try again. |
 
 ## Approved defaults
@@ -89,6 +96,7 @@ The full deck is `App/Copy.swift`. Key strings:
 
 | Date | Decision | Why |
 |---|---|---|
+| 11 Dec 2026 | Epic 3 (design review fixes) joins the frozen 1.0. One note a day replaces one per visit, preferring a note from this date in an earlier year. Accent #336BCC / #4B80DD, set apart from the ink. Drafts kept on the phone, sealed when private. Family readme rewritten with the three-year Legacy Contact limit. The scroll icon and Edit stay | Outside design review of 11 Dec 2026 (docs/audit/design-review-1.md), approved by Graham |
 | 11 Dec 2026 | Ink palette (indigo ink, ink-blue accent) in place of oxblood, and the scroll app icon | Graham's choice; the icon's background is the palette's Ink |
 | 9 Dec 2026 | 1.0 scope revised: no prompts (a blank page; long notes are offered a title), Answer (dated answers under the original, never changing it), Keep (kept notes come back more often), the cleaned-up design (plain word actions, three tabs: Today, Notes, Family). Shelf and books, Book One, closing a book and the printed volume move to 1.1 | Graham found the prompts got in the way of how he writes; mockups of 9 Dec 2026 |
 | 9 Dec 2026 | Stored format version 2: optional `title` and `kept`, and answers. Version 1 files still read; build 1 refuses a version 2 file instead of dropping fields | Needed for long-note titles, Keep and answers (Fable review 5) |

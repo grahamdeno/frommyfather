@@ -73,7 +73,7 @@ public enum FamilyExport {
         case .free: break
         }
         if let title = note.title?.trimmingCharacters(in: .whitespacesAndNewlines), !title.isEmpty {
-            lines.append(title.uppercased())
+            lines.append(title)
         }
         lines.append("")
         lines.append(contentsOf: textLines(note.parts))
@@ -103,21 +103,24 @@ public enum FamilyExport {
     }
 
     public static func readme(familyName: String?) -> String {
-        let who: String
-        if let name = familyName?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty {
-            who = name
-        } else {
-            who = "the person who kept them"
-        }
+        let name = familyName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let who = name.isEmpty ? "the writer" : name
+        let subject = name.isEmpty ? "The writer" : name
+        let owner = name.isEmpty ? "the writer's" : "\(name)'s"
         return """
         These are notes written by \(who) in an app called From My Father.
 
-        They were written to themselves, not to you, so they are honest rather than polished. They were kept here \
-        so that you could read them one day.
+        \(subject) wrote them to think things through, not to be read. That is why they are honest rather than \
+        polished. They were kept here so that you could read them one day.
 
-        Each file holds one year, oldest note first. They are plain text and open in any app that reads text.
+        Each file holds one year, oldest note first. Where a note has indented lines beginning "Answered", \
+        \(who) came back to it later and wrote again.
 
-        Notes marked private are not in these files. They stayed locked on the phone.
+        Please copy this folder somewhere of your own. If you reached it through an Apple Legacy Contact account, \
+        that account closes three years after it was opened, and these files go with it. They are plain text and \
+        will open on any computer.
+
+        Some notes were kept private and are not here. That was \(owner) choice.
 
         """
     }

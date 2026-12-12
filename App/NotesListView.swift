@@ -1,13 +1,38 @@
 import NotebookCore
 import SwiftUI
 
-/// Every note, newest first. Each keeps its shape: a short line reads like a saying, a long note shows its title.
+/// Every note, newest first, under year and month headings. Each keeps its shape: a short line reads like a saying, a
+/// long note shows its title.
 struct NotesListView: View {
     @Environment(NotebookStore.self) private var store
+
+    struct MonthGroup: Identifiable {
+        let start: Date
+        let notes: [Note]
+        let startsYear: Bool
+        var id: Date { start }
+    }
+
+    /// Notes grouped by month, newest month first; `startsYear` marks the first month shown for each year.
+    private var months: [MonthGroup] {
+        let cal = Calendar.current
+        var groups: [Date: [Note]] = [:]
+        for note in store.originalsNewestFirst {
+            let start = cal.dateInterval(of: .month, for: note.createdAt)?.start ?? note.createdAt
+            groups[start, default: []].append(note)
+        }
+        var lastYear: Int?
+        return groups.keys.sorted(by: >).map { start in
+            let year = cal.component(.year, from: start)
+            defer { lastYear = year }
+            return MonthGroup(start: start, notes: groups[start] ?? [], startsYear: year != lastYear)
+        }
+    }
 
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
+                PlaceHeading(text: Copy.Notes.title).padding(.bottom, 12)
                 if store.notebook.notes.contains(where: { $0.audience == .private }) {
                     if store.privateUnlocked {
                         WordButton(title: Copy.Notes.lock) { store.lockPrivate() }
@@ -18,14 +43,29 @@ struct NotesListView: View {
                 if store.originalsNewestFirst.isEmpty {
                     Text(Copy.Notes.empty).font(Theme.reading).foregroundStyle(Theme.muted).padding(.top, 12)
                 }
-                ForEach(store.originalsNewestFirst) { note in
-                    NavigationLink {
-                        NoteDetailView(noteID: note.id)
-                    } label: {
-                        NoteRow(note: note)
+                ForEach(months) { group in
+                    if group.startsYear {
+                        Text(String(Calendar.current.component(.year, from: group.start)))
+                            .font(Theme.sectionHeading)
+                            .foregroundStyle(Theme.ink)
+                            .accessibilityAddTraits(.isHeader)
+                            .padding(.top, 28)
                     }
-                    .buttonStyle(.plain)
-                    Rule()
+                    Text(group.start.formatted(.dateTime.month(.wide)))
+                        .font(Theme.label.weight(.semibold))
+                        .foregroundStyle(Theme.muted)
+                        .accessibilityLabel(Dates.monthYear(group.start))
+                        .accessibilityAddTraits(.isHeader)
+                        .padding(.top, 16)
+                    ForEach(group.notes) { note in
+                        NavigationLink {
+                            NoteDetailView(noteID: note.id)
+                        } label: {
+                            NoteRow(note: note)
+                        }
+                        .buttonStyle(.plain)
+                        Rule()
+                    }
                 }
             }
             .padding(.horizontal, 28)
@@ -33,15 +73,17 @@ struct NotesListView: View {
         }
         .background(Theme.ground.ignoresSafeArea())
         .navigationTitle(Copy.Notes.title)
+        .toolbar(.hidden, for: .navigationBar)
     }
 }
 
 struct NoteRow: View {
     @Environment(NotebookStore.self) private var store
     let note: Note
+    var showsDate = true
 
     private var meta: String {
-        var bits = [Dates.long(note.createdAt)]
+        var bits = [showsDate ? Dates.long(note.createdAt) : note.createdAt.formatted(date: .omitted, time: .shortened)]
         if note.audience == .private { bits.append(Copy.Write.privateLabel) }
         if note.isKept { bits.append(Copy.Home.kept) }
         return bits.joined(separator: " · ")
@@ -57,7 +99,7 @@ struct NoteRow: View {
                     Text(text).font(Theme.writing).foregroundStyle(Theme.ink).lineLimit(3)
                 } else if parts.count == 1, !text.contains("\n"), text.count <= 160 {
                     // A short line reads like a saying.
-                    Text(text).font(.system(.title3, design: .serif).italic()).foregroundStyle(Theme.ink)
+                    Text(text).font(Theme.reading).foregroundStyle(Theme.ink)
                 } else {
                     Text(text).font(Theme.writing).foregroundStyle(Theme.ink).lineLimit(4)
                 }
@@ -103,19 +145,24 @@ struct NoteDetailView: View {
                         AnswersList(note: note, editable: true)
                         ActionRow {
                             WordButton(title: Copy.Home.answer, prominent: true) { answering = true }
-                            WordButton(title: note.isKept ? Copy.Home.kept : Copy.Home.keep) { store.toggleKeep(note.id) }
+                            KeepButton(note: note)
                             WordButton(title: Copy.Notes.edit) { editing = true }
-                            WordButton(title: Copy.Notes.delete) { confirmDelete = true }
                         }
+                        if store.keepTip, note.isKept {
+                            Text(Copy.Home.keptHint).font(Theme.label).foregroundStyle(Theme.muted)
+                        }
+                        // Delete sits apart from the other words, so it is never one slip from Edit.
+                        WordButton(title: Copy.Notes.delete) { confirmDelete = true }
+                            .padding(.top, 20)
                         if let error = store.saveError {
-                            Text(error).font(Theme.label).foregroundStyle(Theme.accent)
+                            ProblemText(message: error, font: Theme.label)
                         }
                     } else if store.privateUnlocked {
                         // Unlocked but unreadable (its key isn't on this phone): it can still be deleted.
                         Text(Copy.Notes.cannotOpen).font(Theme.reading).foregroundStyle(Theme.muted)
                         WordButton(title: Copy.Notes.delete) { confirmDelete = true }
                         if let error = store.saveError {
-                            Text(error).font(Theme.label).foregroundStyle(Theme.accent)
+                            ProblemText(message: error, font: Theme.label)
                         }
                     } else {
                         UnlockButton()
@@ -127,6 +174,8 @@ struct NoteDetailView: View {
             }
         }
         .background(Theme.ground.ignoresSafeArea())
+        .navigationTitle(note.map { Dates.long($0.createdAt) } ?? "")
+        .navigationBarTitleDisplayMode(.inline)
         .sheet(isPresented: $editing) {
             if let note { WriteView(editing: note) }
         }

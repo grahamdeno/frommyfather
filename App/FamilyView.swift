@@ -1,3 +1,5 @@
+import NotebookCore
+import QuickLook
 import SwiftUI
 
 /// The one page on how the family gets the notes, and whether the last copy worked.
@@ -5,6 +7,9 @@ struct FamilyView: View {
     @Environment(NotebookStore.self) private var store
     @State private var name = ""
     @State private var copying = false
+    @State private var previewURL: URL?
+    @State private var previewURLs: [URL] = []
+    @Environment(\.scenePhase) private var phase
 
     private var status: String {
         guard let last = store.lastExport else { return Copy.Family.never }
@@ -29,19 +34,30 @@ struct FamilyView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
+                PlaceHeading(text: Copy.Family.title)
                 Text(Copy.Family.lead).font(Theme.reading).foregroundStyle(Theme.ink)
 
+                // Until the person marks it done, the one step outside the app comes first.
+                if !store.legacyContactAdded { legacySection }
+
                 FamilySection(heading: Copy.Family.statusHeading) {
-                    Text(status)
-                        .foregroundStyle(statusIsProblem ? Theme.accent : Theme.ink)
-                    WordButton(title: Copy.Family.saveNow) {
-                        copying = true
-                        Task {
-                            await store.exportNow()
-                            copying = false
-                        }
+                    if statusIsProblem {
+                        ProblemText(message: status)
+                    } else {
+                        Text(status)
                     }
-                    .disabled(copying)
+                    ActionRow {
+                        WordButton(title: Copy.Family.saveNow) {
+                            copying = true
+                            Task {
+                                await store.exportNow()
+                                copying = false
+                            }
+                        }
+                        .disabled(copying)
+                        WordButton(title: Copy.Family.preview, prominent: true, action: openPreview)
+                            .accessibilityHint(Copy.Family.previewHint)
+                    }
                     if store.lastExport?.problem == .otherNotebook || store.lastExport?.problem == .checking {
                         WordButton(title: Copy.Family.keepBoth, prominent: true) {
                             copying = true
@@ -60,27 +76,83 @@ struct FamilyView: View {
                 FamilySection(heading: Copy.Family.whereHeading) {
                     Text(store.lastExport?.place == .onThisPhone ? Copy.Family.whereBodyLocal : Copy.Family.whereBody)
                 }
-                FamilySection(heading: Copy.Family.legacyHeading) { Text(Copy.Family.legacyBody) }
+                if store.legacyContactAdded { legacySection }
                 FamilySection(heading: Copy.Family.privateHeading) { Text(Copy.Family.privateBody) }
                 FamilySection(heading: Copy.Family.printHeading) { Text(Copy.Family.printBody) }
                 FamilySection(heading: Copy.Family.nameLabel) {
-                    TextField(Copy.Welcome.namePlaceholder, text: $name)
-                        .font(Theme.writing)
-                        .padding(12)
-                        .frame(minHeight: Theme.minTarget)
-                        .overlay(RoundedRectangle(cornerRadius: 10).stroke(Theme.rule))
-                        .onSubmit { store.setFamilyName(name) }
-                        .accessibilityLabel(Copy.Family.nameLabel)
+                    UnderlinedField(placeholder: Copy.Welcome.namePlaceholder, text: $name, accessibilityLabel: Copy.Family.nameLabel)
+                        .onSubmit { saveName() }
                 }
             }
-            .padding(Theme.pad)
+            .padding(.horizontal, 28)
+            .padding(.bottom, 24)
         }
         .background(Theme.ground.ignoresSafeArea())
         .navigationTitle(Copy.Family.title)
-        .onAppear { name = store.notebook.familyName ?? "" }
-        .onDisappear {
-            if name != (store.notebook.familyName ?? "") { store.setFamilyName(name) }
+        .toolbar(.hidden, for: .navigationBar)
+        .quickLookPreview($previewURL, in: previewURLs)
+        .onAppear {
+            name = store.notebook.familyName ?? ""
+            removePreviewFiles()
         }
+        // The three places stay alive, so the name is saved a moment after typing stops, not on leaving the page.
+        .task(id: name) {
+            try? await Task.sleep(for: .seconds(1))
+            guard !Task.isCancelled else { return }
+            saveName()
+        }
+        .onChange(of: phase) { _, now in if now != .active { saveName() } }
+        .onDisappear { saveName() }
+        .onChange(of: previewURL) { _, url in
+            if url == nil { removePreviewFiles() }
+        }
+    }
+
+    private func saveName() {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, trimmed != (store.notebook.familyName ?? "") else { return }
+        store.setFamilyName(trimmed)
+    }
+
+    private var legacySection: some View {
+        FamilySection(heading: store.legacyContactAdded ? Copy.Family.legacyDoneHeading : Copy.Family.legacyHeading) {
+            Text(Copy.Family.legacyBody)
+            if store.legacyContactAdded {
+                Text(Copy.Family.legacyDone).font(Theme.label).foregroundStyle(Theme.muted)
+                WordButton(title: Copy.Family.legacyUndo) { store.setLegacyContactAdded(false) }
+            } else {
+                WordButton(title: Copy.Family.legacyMarkDone, prominent: true) { store.setLegacyContactAdded(true) }
+            }
+        }
+    }
+
+    /// Writes the Read this first file and this year's notes, exactly as the family copy holds them, to a temporary
+    /// folder and opens them in the system preview. Only For them notes are in these files, as in the family copy.
+    private func openPreview() {
+        removePreviewFiles()
+        let files = FamilyExport.files(for: store.notebook)
+        let year = Calendar(identifier: .gregorian).component(.year, from: Date())
+        var names = [FamilyExport.readmeFileName]
+        if files["Notes \(year).txt"] != nil {
+            names.append("Notes \(year).txt")
+        } else if let latest = files.keys.filter({ $0 != FamilyExport.readmeFileName }).sorted().last {
+            names.append(latest)
+        }
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("FamilyPreview", isDirectory: true)
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        var urls: [URL] = []
+        for name in names {
+            guard let text = files[name] else { continue }
+            let url = folder.appendingPathComponent(name)
+            if (try? Data(text.utf8).write(to: url, options: .atomic)) != nil { urls.append(url) }
+        }
+        previewURLs = urls
+        previewURL = urls.first
+    }
+
+    private func removePreviewFiles() {
+        try? FileManager.default.removeItem(at: FileManager.default.temporaryDirectory.appendingPathComponent("FamilyPreview"))
+        previewURLs = []
     }
 
     private struct FamilySection<Content: View>: View {

@@ -130,7 +130,11 @@ final class NotebookCoreTests: XCTestCase {
     func testReadmeAlwaysPresentAndMentionsPrivate() {
         let files = FamilyExport.files(for: Notebook(), fallbackTimeZone: calendar.timeZone)
         XCTAssertEqual(Array(files.keys), ["Read this first.txt"])
-        XCTAssertTrue(files["Read this first.txt"]!.contains("Notes marked private are not in these files"))
+        let readme = files["Read this first.txt"]!
+        XCTAssertTrue(readme.contains("Some notes were kept private and are not here. That was the writer's choice."))
+        XCTAssertTrue(readme.contains("three years after it was opened"))
+        XCTAssertTrue(readme.contains("Please copy this folder somewhere of your own."))
+        XCTAssertFalse(readme.contains("themselves"))
     }
 
     // MARK: Notebook file
@@ -348,7 +352,8 @@ final class NotebookCoreTests: XCTestCase {
         var privateAnswer = note("PRIVATE-ANSWER", date(2026, 10, 1), audience: .private)
         privateAnswer.replyTo = original.id
         let text = FamilyExport.files(for: Notebook(notes: [original, answer, privateAnswer]), fallbackTimeZone: calendar.timeZone)["Notes 2026.txt"]!
-        XCTAssertTrue(text.contains("ON STAYING\n\nStay, and look up."))
+        XCTAssertTrue(text.contains("On staying\n\nStay, and look up."))
+        XCTAssertFalse(text.contains("ON STAYING"))
         XCTAssertTrue(text.contains("    Answered Tuesday, September 1, 2026, 9:00 AM:\n    Better at it now."))
         XCTAssertFalse(text.contains("PRIVATE-ANSWER"))
         XCTAssertEqual(text.components(separatedBy: "* * *").count - 1, 1)
@@ -470,5 +475,64 @@ final class NotebookCoreTests: XCTestCase {
         XCTAssertThrowsError(try NotebookFile.encode(Notebook(notes: [secret, answer]))) { error in
             XCTAssertEqual(error as? NotebookFileError, .unsealedPrivateNote)
         }
+    }
+
+    // MARK: One note a day (story 3.2)
+
+    func testTodaysNoteStaysAllDay() {
+        let now = date(2026, 12, 11, 20)
+        let shownThisMorning = note("morning pick", date(2026, 1, 3), returned: date(2026, 12, 11, 7))
+        let other = note("other", date(2026, 2, 3))
+        XCTAssertEqual(Returns.today(from: [shownThisMorning, other], now: now, calendar: calendar)?.id, shownThisMorning.id)
+        XCTAssertNil(Returns.today(from: [shownThisMorning, other], now: date(2026, 12, 12, 7), calendar: calendar))
+    }
+
+    func testTodaysPrivateNoteStaysEvenWhenLocked() {
+        let now = date(2026, 12, 11, 20)
+        let secret = note("", date(2026, 1, 3), audience: .private, returned: date(2026, 12, 11, 7))
+        XCTAssertEqual(Returns.today(from: [secret], now: now, calendar: calendar)?.id, secret.id)
+    }
+
+    func testAnswersAreNeverTodaysNote() {
+        var answer = note("answer", date(2026, 1, 3), returned: date(2026, 12, 11, 7))
+        answer.replyTo = UUID()
+        XCTAssertNil(Returns.today(from: [answer], now: date(2026, 12, 11, 20), calendar: calendar))
+    }
+
+    func testOnThisDayComesFirst() {
+        let now = date(2026, 12, 11)
+        let neverShown = note("never shown", date(2026, 6, 1))
+        let yearAgo = note("a year ago today", date(2025, 12, 11, 22), returned: date(2026, 3, 1))
+        let yesterdays = note("came back yesterday", date(2026, 5, 1), returned: date(2026, 12, 10))
+        XCTAssertEqual(Returns.pick(from: [neverShown, yearAgo, yesterdays], now: now, privateUnlocked: false, calendar: calendar)?.id, yearAgo.id)
+        // Even when it was the last note to come back (an app left unused for months), its day still brings it back.
+        XCTAssertEqual(Returns.pick(from: [neverShown, yearAgo], now: now, privateUnlocked: false, calendar: calendar)?.id, yearAgo.id)
+        // Two notes from this date: the one shown most recently waits.
+        let twoYearsAgo = note("two years ago today", date(2024, 12, 11), returned: date(2026, 12, 10))
+        XCTAssertEqual(Returns.pick(from: [yearAgo, twoYearsAgo], now: now, privateUnlocked: false, calendar: calendar)?.id, yearAgo.id)
+        let lockedAnniversary = note("", date(2025, 12, 11), audience: .private)
+        XCTAssertEqual(Returns.pick(from: [neverShown, lockedAnniversary], now: now, privateUnlocked: false, calendar: calendar)?.id, neverShown.id)
+    }
+
+    func testLeapDayComesBackOnTheTwentyEighth() {
+        let leap = note("leap", date(2024, 2, 29))
+        XCTAssertTrue(Returns.isAnniversary(leap, now: date(2025, 2, 28), calendar: calendar))
+        XCTAssertFalse(Returns.isAnniversary(leap, now: date(2028, 2, 28), calendar: calendar))
+        XCTAssertTrue(Returns.isAnniversary(leap, now: date(2028, 2, 29), calendar: calendar))
+        XCTAssertFalse(Returns.isAnniversary(note("same year", date(2026, 12, 11, 7)), now: date(2026, 12, 11, 20), calendar: calendar))
+    }
+
+    func testAgoInPlainWords() {
+        let now = date(2026, 12, 11, 20)
+        XCTAssertEqual(Ago.phrase(from: date(2026, 12, 10), to: now, calendar: calendar), "yesterday")
+        XCTAssertEqual(Ago.phrase(from: date(2026, 12, 8), to: now, calendar: calendar), "three days ago")
+        XCTAssertEqual(Ago.phrase(from: date(2026, 12, 2), to: now, calendar: calendar), "a week ago")
+        XCTAssertEqual(Ago.phrase(from: date(2026, 11, 20), to: now, calendar: calendar), "three weeks ago")
+        XCTAssertEqual(Ago.phrase(from: date(2025, 11, 20), to: now, calendar: calendar), "a year ago")
+        XCTAssertEqual(Ago.phrase(from: date(2025, 12, 11, 7), to: now, calendar: calendar), "a year ago today")
+        XCTAssertEqual(Ago.phrase(from: date(2023, 12, 11), to: now, calendar: calendar), "three years ago today")
+        XCTAssertEqual(Ago.phrase(from: date(2026, 1, 11), to: now, calendar: calendar), "eleven months ago")
+        XCTAssertEqual(Ago.phrase(from: date(2025, 1, 11), to: now, calendar: calendar), "a year ago")
+        XCTAssertEqual(Ago.phrase(from: date(2026, 9, 11), to: now, calendar: calendar), "three months ago")
     }
 }
