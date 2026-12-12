@@ -368,7 +368,7 @@ final class NotebookStore {
                 // With no passcode on the phone the lock can't work, so the app opens rather than trapping the notes.
                 // Private notes stay locked.
                 appLocked = false
-                unlockMessage = Copy.AppLock.noPasscode
+                notice = Copy.AppLock.noPasscode
                 showToday()
             } else {
                 unlockMessage = Copy.Private.noPasscode

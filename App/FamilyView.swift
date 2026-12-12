@@ -103,6 +103,13 @@ struct FamilyView: View {
             saveName()
         }
         .onChange(of: phase) { _, now in if now != .active { saveName() } }
+        // The system preview sits above every cover, so it closes when the app lock comes up.
+        .onChange(of: store.appLocked) { _, locked in
+            if locked {
+                previewURL = nil
+                removePreviewFiles()
+            }
+        }
         .onDisappear { saveName() }
         .onChange(of: previewURL) { _, url in
             if url == nil { removePreviewFiles() }

@@ -132,6 +132,10 @@ struct WriteView: View {
             if draftLocked { restoreDraft(merging: true) }
         }
         .privacyCover(showsPrivate: showsPrivate, openedAtEpoch: epoch, close: closeFromCover)
+        // Nothing can be discarded from behind the app lock: open questions close when it comes up.
+        .onChange(of: store.appLocked) { _, locked in
+            if locked { confirmDiscard = false; confirmCloseNoKey = false }
+        }
         .confirmationDialog(Copy.Write.closeLockedNoKey, isPresented: $confirmCloseNoKey, titleVisibility: .visible) {
             Button(Copy.Write.closeAnyway, role: .destructive) { finish() }
             Button(Copy.Write.keepWriting, role: .cancel) {}

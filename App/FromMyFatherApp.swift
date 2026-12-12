@@ -21,8 +21,6 @@ struct FromMyFatherApp: App {
                     await store.exportNow()
                     time.end()
                 }
-            case .active:
-                Task { await store.promptForAppLockIfNeeded() }
             default:
                 break
             }
@@ -48,7 +46,10 @@ struct RootView: View {
         // Private notes lock as the app goes to the background; the cover stays up through that change so the app
         // switcher's picture never holds private text.
         .privacyCover(showsPrivate: store.privateUnlocked || phase == .background)
-        .task { await store.promptForAppLockIfNeeded() }
+        // Face ID is asked for only once the scene is active, so iOS doesn't refuse the first prompt at launch.
+        .onChange(of: phase, initial: true) { _, now in
+            if now == .active { Task { await store.promptForAppLockIfNeeded() } }
+        }
     }
 }
 

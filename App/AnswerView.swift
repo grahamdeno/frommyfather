@@ -109,6 +109,9 @@ struct AnswerView: View {
             if draftLocked { restoreDraft(merging: true) }
         }
         .privacyCover(showsPrivate: showsPrivate, openedAtEpoch: epoch, close: closeFromCover)
+        .onChange(of: store.appLocked) { _, locked in
+            if locked { confirmDiscard = false; confirmCloseNoKey = false }
+        }
         .confirmationDialog(Copy.Write.closeLockedNoKey, isPresented: $confirmCloseNoKey, titleVisibility: .visible) {
             Button(Copy.Write.closeAnyway, role: .destructive) { finish() }
             Button(Copy.Write.keepWriting, role: .cancel) {}
@@ -229,6 +232,7 @@ struct AnswersList: View {
             .padding(.leading, 16)
             .overlay(alignment: .leading) { Theme.rule.frame(width: 2).accessibilityHidden(true) }
             .sheet(item: $editingAnswer) { answer in WriteView(editing: answer) }
+            .onChange(of: store.appLocked) { _, locked in if locked { deletingAnswer = nil } }
             .confirmationDialog(
                 Copy.Answer.deleteConfirm,
                 isPresented: Binding(get: { deletingAnswer != nil }, set: { if !$0 { deletingAnswer = nil } }),
