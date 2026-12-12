@@ -503,7 +503,8 @@ final class NotebookCoreTests: XCTestCase {
         let now = date(2026, 12, 11)
         let neverShown = note("never shown", date(2026, 6, 1))
         let yearAgo = note("a year ago today", date(2025, 12, 11, 22), returned: date(2026, 3, 1))
-        XCTAssertEqual(Returns.pick(from: [neverShown, yearAgo], now: now, privateUnlocked: false, calendar: calendar)?.id, yearAgo.id)
+        let yesterdays = note("came back yesterday", date(2026, 5, 1), returned: date(2026, 12, 10))
+        XCTAssertEqual(Returns.pick(from: [neverShown, yearAgo, yesterdays], now: now, privateUnlocked: false, calendar: calendar)?.id, yearAgo.id)
         let lockedAnniversary = note("", date(2025, 12, 11), audience: .private)
         XCTAssertEqual(Returns.pick(from: [neverShown, lockedAnniversary], now: now, privateUnlocked: false, calendar: calendar)?.id, neverShown.id)
     }
