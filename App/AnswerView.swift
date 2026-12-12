@@ -174,13 +174,15 @@ struct AnswerView: View {
     }
 
     private func closeFromCover() {
-        if draftLocked || store.canSealDrafts {
-            if !draftLocked && !isBlank {
+        if !draftLocked && store.canSealDrafts {
+            if !isBlank {
                 store.storeDraft(draftKey, audience: effectiveAudience, text: text, title: "", mustSeal: true)
             }
             finish()
-        } else {
+        } else if !isBlank {
             confirmCloseNoKey = true
+        } else {
+            finish()
         }
     }
 

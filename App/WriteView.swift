@@ -181,15 +181,19 @@ struct WriteView: View {
         dismiss()
     }
 
-    /// Leaving from the lock cover keeps the writing as a sealed draft; with no key to seal it, it asks first.
+    /// Leaving from the lock cover keeps the writing as a sealed draft. When it can't be kept (no key yet, an old
+    /// morning or evening note, or new text typed while another draft waits), it asks first.
     private func closeFromCover() {
-        if draftLocked || store.canSealDrafts || isLegacy {
-            if !draftLocked && !isLegacy && hasChanges {
+        let unsaved = hasChanges && !Note.isBlank(parts)
+        if !draftLocked && !isLegacy && store.canSealDrafts {
+            if unsaved {
                 store.storeDraft(draftKey, audience: effectiveAudience, text: text, title: showsTitle ? title : "", mustSeal: true)
             }
             finish()
-        } else {
+        } else if unsaved {
             confirmCloseNoKey = true
+        } else {
+            finish()
         }
     }
 
@@ -247,8 +251,9 @@ struct WriteView: View {
             } else {
                 text = savedText
                 if !isAnswerToPrivate { audience = savedAudience }
+                if !savedTitle.isEmpty { title = savedTitle }
             }
-            if title.isEmpty { title = savedTitle }
+            if merging && title.isEmpty { title = savedTitle }
         }
     }
 
@@ -261,7 +266,8 @@ struct WriteView: View {
             saved = store.add(audience: audience, parts: parts, title: chosenTitle)
         }
         if saved {
-            if !draftLocked { store.clearDraft(draftKey) }
+            // Saving an edit replaces the text any waiting draft of it held, so that draft goes too.
+            if !draftLocked || editing != nil { store.clearDraft(draftKey) }
             Haptics.saved()
             finish()
         }
