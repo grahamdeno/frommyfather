@@ -77,6 +77,7 @@ struct FamilyView: View {
                     Text(store.lastExport?.place == .onThisPhone ? Copy.Family.whereBodyLocal : Copy.Family.whereBody)
                 }
                 if store.legacyContactAdded { legacySection }
+                FamilySection(heading: Copy.AppLock.heading) { AppLockChoice(offer: false) }
                 FamilySection(heading: Copy.Family.privateHeading) { Text(Copy.Family.privateBody) }
                 FamilySection(heading: Copy.Family.printHeading) { Text(Copy.Family.printBody) }
                 FamilySection(heading: Copy.Family.nameLabel) {
@@ -101,7 +102,22 @@ struct FamilyView: View {
             guard !Task.isCancelled else { return }
             saveName()
         }
-        .onChange(of: phase) { _, now in if now != .active { saveName() } }
+        .onChange(of: phase) { _, now in
+            guard now != .active else { return }
+            saveName()
+            // With the lock on, the preview closes before iOS takes the app switcher picture.
+            if store.appLockEnabled, previewURL != nil {
+                previewURL = nil
+                removePreviewFiles()
+            }
+        }
+        // The system preview sits above every cover, so it closes when the app lock comes up.
+        .onChange(of: store.appLocked) { _, locked in
+            if locked {
+                previewURL = nil
+                removePreviewFiles()
+            }
+        }
         .onDisappear { saveName() }
         .onChange(of: previewURL) { _, url in
             if url == nil { removePreviewFiles() }
@@ -164,6 +180,39 @@ struct FamilyView: View {
                 Text(heading).font(Theme.action).foregroundStyle(Theme.ink).accessibilityAddTraits(.isHeader)
                 content.font(.body).foregroundStyle(Theme.ink)
             }
+        }
+    }
+}
+
+/// The app lock setting, as plain words. On Welcome it is offered once; on Family it explains itself.
+struct AppLockChoice: View {
+    @Environment(NotebookStore.self) private var store
+    let offer: Bool
+    @State private var working = false
+
+    var body: some View {
+        let method = store.unlockMethodName
+        VStack(alignment: .leading, spacing: 8) {
+            Text(offer ? Copy.AppLock.welcomeOffer(method) : Copy.AppLock.body(method))
+                .font(offer ? Theme.label : .body)
+                .foregroundStyle(offer ? Theme.muted : Theme.ink)
+            if store.appLockEnabled {
+                Text(Copy.AppLock.isOn).font(Theme.label).foregroundStyle(Theme.muted)
+                WordButton(title: Copy.AppLock.turnOff) { change(false) }.disabled(working)
+            } else {
+                WordButton(title: Copy.AppLock.turnOn(method)) { change(true) }.disabled(working)
+            }
+            if let message = store.appLockMessage {
+                ProblemText(message: message, font: Theme.label)
+            }
+        }
+    }
+
+    private func change(_ on: Bool) {
+        working = true
+        Task {
+            await store.setAppLock(on)
+            working = false
         }
     }
 }

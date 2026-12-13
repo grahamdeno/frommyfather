@@ -29,7 +29,7 @@
 	<key>UIFileSharingEnabled</key>
 	<true/>
 	<key>NSFaceIDUsageDescription</key>
-	<string>From My Father uses Face ID to unlock your private notes.</string>
+	<string>From My Father uses Face ID to open the app, when you turn on the lock, and to unlock your private notes.</string>
 	<key>NSUbiquitousContainers</key>
 	<dict>
 		<key>iCloud.com.grahamdeno.frommyfather</key>

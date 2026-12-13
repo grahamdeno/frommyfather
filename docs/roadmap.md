@@ -213,6 +213,19 @@ As a writer, I want one past note each day, chosen when I first see Today, so th
 - Save and Cancel in the footer; the page shows its date. Delete set apart from Edit.
 - Keep explains itself once. Copy per the design review's table (docs/plan.md copy deck).
 
+#### 3.9 Lock the app (approved 12 Dec 2026)
+As a writer, I want the app to open only with Face ID so that nobody who picks up my phone can read my notes.
+- The lock is a setting, off for new people: "Lock with Face ID" on Family, and offered once on Welcome. Turning it
+  on asks for Face ID first; turning it off needs no check.
+- Given the lock is on, when the app opens or comes back from the background, then every screen, sheets included, is
+  covered and Face ID is asked for once. Cancelling leaves an Unlock word; it does not ask again until the next return.
+- One Face ID opens the app and unlocks private notes. Both lock again as soon as the app leaves the screen.
+- Given the phone has no passcode, then the app opens rather than trapping the notes, private notes stay locked, and
+  it says why.
+- Today's note is not chosen behind the lock.
+- Text says Touch ID, Optic ID or passcode on phones without Face ID. No stored-format change: the setting lives on
+  the phone, outside the notebook.
+
 **Out of scope:** search, widget, App Intent, age on notes, books, icon redraw, editing only on the day written,
 Keep in the family files.
 

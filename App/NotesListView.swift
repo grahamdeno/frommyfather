@@ -182,6 +182,7 @@ struct NoteDetailView: View {
         .sheet(isPresented: $answering) {
             if let note { AnswerView(original: note) }
         }
+        .onChange(of: store.appLocked) { _, locked in if locked { confirmDelete = false } }
         .confirmationDialog(deleteMessage, isPresented: $confirmDelete, titleVisibility: .visible) {
             Button(Copy.Notes.delete, role: .destructive) {
                 if store.delete(noteID) { dismiss() }

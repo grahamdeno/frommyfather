@@ -46,7 +46,7 @@ Source: `App/Theme.swift`, `App/Assets.xcassets`.
 - **NoteText:** sized by shape (see Type); on Today a long note shows its opening and a Read on word.
 - **ProblemText:** a problem in ink, its first sentence semibold.
 - **PrivacyCover:** the paper ground over private text whenever the app is not active, and over private writing
-  after private notes lock, with Unlock.
+  after private notes lock, with Unlock. With the app lock on, it covers every screen until Face ID passes.
 
 ## Rules
 

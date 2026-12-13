@@ -24,6 +24,12 @@ final class NotebookStore {
     /// True once, after the first Keep ever, so the screen can say once what Keep does.
     private(set) var keepTip = false
     private(set) var legacyContactAdded = false
+    /// The app lock: when on, opening the app asks for Face ID (or the passcode), and that also unlocks private notes.
+    private(set) var appLockEnabled = false
+    /// True while the app lock is up. Starts true when the lock is on, and comes back each time the app leaves the screen.
+    private(set) var appLocked = false
+    @ObservationIgnored private var autoPromptedAt: Int?
+    private(set) var appLockMessage: String?
 
     private let fileURL: URL
     private let defaults: UserDefaults
@@ -39,6 +45,7 @@ final class NotebookStore {
     static let lastExportKey = "lastFamilyExport"
     static let keepExplainedKey = "keepExplained"
     static let legacyContactKey = "legacyContactAdded"
+    static let appLockKey = "appLockEnabled"
 
     enum KeyProblem: Error {
         case waitingForKeychain
@@ -54,6 +61,8 @@ final class NotebookStore {
             lastExport = try? JSONDecoder().decode(FamilyFolder.Result.self, from: data)
         }
         legacyContactAdded = defaults.bool(forKey: Self.legacyContactKey)
+        appLockEnabled = defaults.bool(forKey: Self.appLockKey)
+        appLocked = appLockEnabled
     }
 
     private var draftsURL: URL { fileURL.deletingLastPathComponent().appendingPathComponent("drafts.json") }
@@ -348,19 +357,32 @@ final class NotebookStore {
         return parts
     }
 
+    /// Face ID (or the passcode). Unlocks private notes, and the app too when the app lock is up.
     func unlockPrivate() async {
         unlockMessage = nil
         let context = LAContext()
         context.localizedCancelTitle = Copy.Private.cancel
         var error: NSError?
         guard context.canEvaluatePolicy(.deviceOwnerAuthentication, error: &error) else {
-            unlockMessage = Copy.Private.noPasscode
+            if appLocked {
+                // With no passcode on the phone the lock can't work, so the app opens rather than trapping the notes.
+                // Private notes stay locked.
+                appLocked = false
+                notice = Copy.AppLock.noPasscode
+                showToday()
+            } else {
+                unlockMessage = Copy.Private.noPasscode
+            }
             return
         }
+        let reason = appLocked ? Copy.AppLock.reason : Copy.Private.reason
         do {
-            privateUnlocked = try await context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: Copy.Private.reason)
+            privateUnlocked = try await context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason)
         } catch {
             privateUnlocked = false
+        }
+        if privateUnlocked, appLocked {
+            appLocked = false
         }
         if privateUnlocked, privateNotesUnreadable {
             unlockMessage = Copy.Private.keyMissing
@@ -382,12 +404,58 @@ final class NotebookStore {
         lockPrivate()
         lockEpoch += 1
         keepTip = false
+        if appLockEnabled { appLocked = true }
+    }
+
+    /// Asks for Face ID once each time the app lock comes up (at launch and after each return). If the person
+    /// cancels, it waits for them to tap Unlock rather than asking again.
+    func promptForAppLockIfNeeded() async {
+        guard appLocked, autoPromptedAt != lockEpoch else { return }
+        autoPromptedAt = lockEpoch
+        await unlockPrivate()
+    }
+
+    /// Turning the lock on asks for Face ID first, so it is only on when it can work. Turning it off needs no check:
+    /// whoever turns it off is already in the app.
+    func setAppLock(_ on: Bool) async {
+        appLockMessage = nil
+        guard on else {
+            appLockEnabled = false
+            appLocked = false
+            defaults.set(false, forKey: Self.appLockKey)
+            return
+        }
+        let context = LAContext()
+        context.localizedCancelTitle = Copy.Private.cancel
+        var error: NSError?
+        guard context.canEvaluatePolicy(.deviceOwnerAuthentication, error: &error) else {
+            appLockMessage = Copy.AppLock.noPasscodeToTurnOn
+            return
+        }
+        let confirmed = (try? await context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: Copy.AppLock.turnOnReason)) ?? false
+        guard confirmed else { return }
+        appLockEnabled = true
+        defaults.set(true, forKey: Self.appLockKey)
+    }
+
+    /// What the phone uses to unlock: Face ID, Touch ID, Optic ID or the passcode.
+    var unlockMethodName: String {
+        let context = LAContext()
+        var error: NSError?
+        _ = context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: &error)
+        switch context.biometryType {
+        case .faceID: return "Face ID"
+        case .touchID: return "Touch ID"
+        case .opticID: return "Optic ID"
+        default: return "your passcode"
+        }
     }
 
     /// Called whenever Today is on screen. One note a day: the first time Today shows on a given day a note is
     /// chosen and recorded; after that the same note stays until tomorrow.
     func showToday(now: Date = Date()) {
-        guard loadError == nil, hasStarted else { return }
+        // Nothing is chosen behind the app lock: the day's note is picked when Today is actually seen.
+        guard loadError == nil, hasStarted, !appLocked else { return }
         if let chosen = Returns.today(from: notebook.notes, now: now) {
             returnedID = chosen.id
             return
