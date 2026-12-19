@@ -1,10 +1,25 @@
 import NotebookCore
 import SwiftUI
 
-/// Every note, newest first, under year and month headings. Each keeps its shape: a short line reads like a saying, a
-/// long note shows its title.
+/// Every note, newest first, under year and month headings. Search and quiet filters sit at the top.
 struct NotesListView: View {
     @Environment(NotebookStore.self) private var store
+    @State private var query = ""
+    @State private var filter: Filter = .all
+    @State private var detailID: UUID?
+
+    enum Filter: String, CaseIterable, Identifiable {
+        case all, kept, answered, privateOnly
+        var id: String { rawValue }
+        var title: String {
+            switch self {
+            case .all: return Copy.Notes.filterAll
+            case .kept: return Copy.Notes.filterKept
+            case .answered: return Copy.Notes.filterAnswered
+            case .privateOnly: return Copy.Notes.filterPrivate
+            }
+        }
+    }
 
     struct MonthGroup: Identifiable {
         let start: Date
@@ -13,11 +28,30 @@ struct NotesListView: View {
         var id: Date { start }
     }
 
+    private var filtered: [Note] {
+        store.originalsNewestFirst.filter { note in
+            switch filter {
+            case .all: break
+            case .kept: if !note.isKept { return false }
+            case .answered: if store.answers(to: note).isEmpty { return false }
+            case .privateOnly: if note.audience != .private { return false }
+            }
+            let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmed.isEmpty else { return true }
+            if note.audience == .private && store.parts(of: note) == nil {
+                return Copy.Notes.privateRow.localizedCaseInsensitiveContains(trimmed)
+            }
+            let title = store.title(of: note) ?? ""
+            let body = store.parts(of: note)?.map(\.text).joined(separator: " ") ?? ""
+            return title.localizedCaseInsensitiveContains(trimmed) || body.localizedCaseInsensitiveContains(trimmed)
+        }
+    }
+
     /// Notes grouped by month, newest month first; `startsYear` marks the first month shown for each year.
     private var months: [MonthGroup] {
         let cal = Calendar.current
         var groups: [Date: [Note]] = [:]
-        for note in store.originalsNewestFirst {
+        for note in filtered {
             let start = cal.dateInterval(of: .month, for: note.createdAt)?.start ?? note.createdAt
             groups[start, default: []].append(note)
         }
@@ -33,6 +67,8 @@ struct NotesListView: View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
                 PlaceHeading(text: Copy.Notes.title).padding(.bottom, 12)
+                filterPills
+                    .padding(.bottom, 8)
                 if store.notebook.notes.contains(where: { $0.audience == .private }) {
                     if store.privateUnlocked {
                         WordButton(title: Copy.Notes.lock) { store.lockPrivate() }
@@ -40,7 +76,7 @@ struct NotesListView: View {
                         UnlockButton()
                     }
                 }
-                if store.originalsNewestFirst.isEmpty {
+                if filtered.isEmpty {
                     Text(Copy.Notes.empty).font(Theme.reading).foregroundStyle(Theme.muted).padding(.top, 12)
                 }
                 ForEach(months) { group in
@@ -61,19 +97,61 @@ struct NotesListView: View {
                         NavigationLink {
                             NoteDetailView(noteID: note.id)
                         } label: {
-                            NoteRow(note: note)
+                            HStack(alignment: .top) {
+                                NoteRow(note: note)
+                                Image(systemName: "chevron.right")
+                                    .font(.footnote.weight(.semibold))
+                                    .foregroundStyle(Theme.muted)
+                                    .padding(.top, 22)
+                                    .accessibilityHidden(true)
+                            }
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(InkButtonStyle())
                         Rule()
                     }
                 }
             }
-            .padding(.horizontal, 28)
+            .pagePadding()
             .padding(.bottom, 24)
         }
         .background(Theme.ground.ignoresSafeArea())
         .navigationTitle(Copy.Notes.title)
-        .toolbar(.hidden, for: .navigationBar)
+        .navigationBarTitleDisplayMode(.inline)
+        .searchable(text: $query, prompt: Copy.Notes.search)
+        .accessibilityIdentifier("notes-screen")
+        .navigationDestination(isPresented: Binding(
+            get: { ScreenshotSeed.openDetail && detailID != nil },
+            set: { if !$0 { detailID = nil } }
+        )) {
+            if let detailID { NoteDetailView(noteID: detailID) }
+        }
+        .onAppear {
+            if ScreenshotSeed.openDetail {
+                detailID = store.originalsNewestFirst.first?.id
+            }
+        }
+    }
+
+    private var filterPills: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(Filter.allCases) { item in
+                    Button {
+                        filter = item
+                    } label: {
+                        Text(item.title)
+                            .font(Theme.label.weight(filter == item ? .semibold : .medium))
+                            .foregroundStyle(filter == item ? Theme.paper : Theme.ink)
+                            .padding(.horizontal, 14)
+                            .frame(minHeight: Theme.minTarget)
+                            .background(filter == item ? Theme.ink : Theme.slate, in: Capsule())
+                    }
+                    .buttonStyle(InkButtonStyle())
+                    .accessibilityAddTraits(filter == item ? [.isSelected] : [])
+                }
+            }
+        }
+        .sensoryFeedback(.selection, trigger: filter)
     }
 }
 
@@ -98,7 +176,6 @@ struct NoteRow: View {
                     Text(title).font(Theme.title).foregroundStyle(Theme.ink)
                     Text(text).font(Theme.writing).foregroundStyle(Theme.ink).lineLimit(3)
                 } else if parts.count == 1, !text.contains("\n"), text.count <= 160 {
-                    // A short line reads like a saying.
                     Text(text).font(Theme.reading).foregroundStyle(Theme.ink)
                 } else {
                     Text(text).font(Theme.writing).foregroundStyle(Theme.ink).lineLimit(4)
@@ -123,58 +200,61 @@ struct NoteDetailView: View {
     let noteID: UUID
     @State private var editing = false
     @State private var answering = false
-    @State private var confirmDelete = false
 
-    private var note: Note? { store.notebook.notes.first { $0.id == noteID } }
+    private var note: Note? { store.visibleNotes.first { $0.id == noteID } }
 
     var body: some View {
         ScrollView {
             if let note {
                 VStack(alignment: .leading, spacing: 20) {
-                    Text(Dates.long(note.createdAt) + (note.audience == .private ? " · \(Copy.Write.privateLabel)" : ""))
-                        .font(Theme.label)
-                        .foregroundStyle(Theme.muted)
-                    if let parts = store.parts(of: note) {
-                        if let title = store.title(of: note) {
-                            Text(title).font(Theme.title).foregroundStyle(Theme.ink)
+                    PaperCard {
+                        VStack(alignment: .leading, spacing: 16) {
+                            Text(Dates.long(note.createdAt) + (note.audience == .private ? " · \(Copy.Write.privateLabel)" : ""))
+                                .font(Theme.label)
+                                .foregroundStyle(Theme.muted)
+                            if let parts = store.parts(of: note) {
+                                if let title = store.title(of: note) {
+                                    Text(title).font(Theme.title).foregroundStyle(Theme.ink)
+                                }
+                                NoteText(parts: parts, selectable: note.audience == .forThem)
+                                if note.editedAt != nil {
+                                    Text(Copy.Notes.edited).font(Theme.label).foregroundStyle(Theme.muted)
+                                }
+                                AnswersList(note: note, editable: true)
+                            } else if store.privateUnlocked {
+                                Text(Copy.Notes.cannotOpen).font(Theme.reading).foregroundStyle(Theme.muted)
+                            } else {
+                                UnlockButton()
+                            }
                         }
-                        NoteText(parts: parts, selectable: note.audience == .forThem)
-                        if note.editedAt != nil {
-                            Text(Copy.Notes.edited).font(Theme.label).foregroundStyle(Theme.muted)
-                        }
-                        AnswersList(note: note, editable: true)
+                    }
+                    if store.parts(of: note) != nil {
                         ActionRow {
-                            WordButton(title: Copy.Home.answer, prominent: true) { answering = true }
-                            KeepButton(note: note)
+                            FilledButton(title: Copy.Home.writeBack, systemImage: "arrowshape.turn.up.left") { answering = true }
+                            SoftButton(title: Copy.Home.returnMore, systemImage: "bookmark") { store.toggleKeep(note.id) }
                             WordButton(title: Copy.Notes.edit) { editing = true }
                         }
                         if store.keepTip, note.isKept {
                             Text(Copy.Home.keptHint).font(Theme.label).foregroundStyle(Theme.muted)
                         }
-                        // Delete sits apart from the other words, so it is never one slip from Edit.
-                        WordButton(title: Copy.Notes.delete) { confirmDelete = true }
-                            .padding(.top, 20)
-                        if let error = store.saveError {
-                            ProblemText(message: error, font: Theme.label)
+                    }
+                    if store.parts(of: note) != nil || store.privateUnlocked {
+                        WordButton(title: Copy.Notes.delete, destructive: true) {
+                            if store.delete(noteID) { dismiss() }
                         }
-                    } else if store.privateUnlocked {
-                        // Unlocked but unreadable (its key isn't on this phone): it can still be deleted.
-                        Text(Copy.Notes.cannotOpen).font(Theme.reading).foregroundStyle(Theme.muted)
-                        WordButton(title: Copy.Notes.delete) { confirmDelete = true }
-                        if let error = store.saveError {
-                            ProblemText(message: error, font: Theme.label)
-                        }
-                    } else {
-                        UnlockButton()
+                        .padding(.top, 8)
+                    }
+                    if let error = store.saveError {
+                        ProblemText(message: error, font: Theme.label)
                     }
                 }
-                .padding(.horizontal, 28)
+                .pagePadding()
                 .padding(.vertical, 12)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
         .background(Theme.ground.ignoresSafeArea())
-        .navigationTitle(note.map { Dates.long($0.createdAt) } ?? "")
+        .navigationTitle(Copy.Notes.title)
         .navigationBarTitleDisplayMode(.inline)
         .sheet(isPresented: $editing) {
             if let note { WriteView(editing: note) }
@@ -182,17 +262,7 @@ struct NoteDetailView: View {
         .sheet(isPresented: $answering) {
             if let note { AnswerView(original: note) }
         }
-        .onChange(of: store.appLocked) { _, locked in if locked { confirmDelete = false } }
-        .confirmationDialog(deleteMessage, isPresented: $confirmDelete, titleVisibility: .visible) {
-            Button(Copy.Notes.delete, role: .destructive) {
-                if store.delete(noteID) { dismiss() }
-            }
-        }
         .onAppear { store.clearSaveError() }
-    }
-
-    private var deleteMessage: String {
-        guard let note, !store.answers(to: note).isEmpty else { return Copy.Notes.deleteConfirm }
-        return Copy.Notes.deleteWithAnswers
+        .accessibilityIdentifier("note-detail")
     }
 }

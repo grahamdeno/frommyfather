@@ -18,6 +18,15 @@ struct WelcomeView: View {
                     .font(.body)
                     .foregroundStyle(Theme.muted)
                 VStack(alignment: .leading, spacing: 8) {
+                    Text(Copy.Welcome.whoSees)
+                        .font(Theme.action)
+                        .foregroundStyle(Theme.ink)
+                        .accessibilityAddTraits(.isHeader)
+                    Text(Copy.Welcome.whoSeesBody)
+                        .font(.body)
+                        .foregroundStyle(Theme.muted)
+                }
+                VStack(alignment: .leading, spacing: 8) {
                     Text(Copy.Welcome.nameLabel)
                         .font(Theme.label)
                         .foregroundStyle(Theme.muted)
@@ -30,7 +39,7 @@ struct WelcomeView: View {
                     store.start(familyName: name)
                 }
             }
-            .padding(.horizontal, 28)
+            .pagePadding()
             .padding(.top, 40)
             .padding(.bottom, 24)
         }

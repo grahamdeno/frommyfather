@@ -1,5 +1,7 @@
 import NotebookCore
+import PhotosUI
 import SwiftUI
+import UIKit
 
 /// Writing a new note, or editing one. A blank page: no prompts. A title is offered once a note runs long.
 /// Old morning and evening notes are edited with their own labelled parts.
@@ -9,6 +11,7 @@ struct WriteView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var phase
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     let editing: Note?
 
@@ -20,11 +23,23 @@ struct WriteView: View {
     @State private var startText = ""
     @State private var startTitle = ""
     @State private var startAudience: Audience = .forThem
+    @State private var startDate = Date()
+    @State private var createdAt = Date()
     @State private var draftLocked = false
     @State private var confirmDiscard = false
     @State private var epoch = 0
     @State private var finished = false
     @State private var confirmCloseNoKey = false
+    @State private var pickingDate = false
+    @State private var scanChoice = false
+    @State private var showCamera = false
+    @State private var photoItem: PhotosPickerItem?
+    @State private var cropImage: UIImage?
+    @State private var scanNotice = false
+    @State private var scannedOnce = false
+    @State private var scanError: String?
+    @State private var readingScan = false
+    @State private var photoPick = false
     @FocusState private var bodyFocused: Bool
 
     private var draftKey: String { NotebookStore.draftKey(editing: editing) }
@@ -44,74 +59,87 @@ struct WriteView: View {
     }
     private var hasChanges: Bool {
         if isLegacy { return true }
-        return text != startText || title != startTitle || audience != startAudience
+        return text != startText || title != startTitle || audience != startAudience || !Calendar.current.isDate(createdAt, inSameDayAs: startDate)
     }
-    private var pageDate: String { Dates.long(editing?.createdAt ?? Date()) }
+    private var pageDate: String { Dates.long(createdAt) }
+    private var longWriting: Bool { Note.looksLong(text) || text.count > 280 }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                Text(editing == nil ? pageDate : "\(Copy.Write.editTitle) · \(pageDate)")
-                    .font(Theme.label)
-                    .foregroundStyle(Theme.muted)
-                    .accessibilityAddTraits(.isHeader)
-                if draftLocked {
-                    Text(Copy.Write.privateDraftLocked).font(Theme.reading).foregroundStyle(Theme.ink)
-                    UnlockButton()
-                }
-                if showsTitle {
-                    VStack(alignment: .leading, spacing: 6) {
-                        if title.isEmpty {
-                            Text(Copy.Write.titleOffer).font(Theme.label).foregroundStyle(Theme.muted)
-                        }
-                        TextField(Copy.Write.titlePlaceholder, text: $title)
-                            .font(Theme.title)
-                            .foregroundStyle(Theme.ink)
-                            .frame(minHeight: Theme.minTarget)
-                            .writingToolsBehavior(.disabled)
-                            .accessibilityLabel(Copy.Write.titlePlaceholder)
-                        Rule()
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    dateAndScan
+                    if scanNotice {
+                        Text(Copy.Write.scanNotice)
+                            .font(Theme.label)
+                            .foregroundStyle(Theme.muted)
                     }
-                }
-                if isLegacy {
-                    ForEach(legacyParts.indices, id: \.self) { index in
-                        VStack(alignment: .leading, spacing: 6) {
-                            if let label = legacyParts[index].label {
-                                Text(label).font(Theme.label).foregroundStyle(Theme.muted)
+                    if let scanError {
+                        ProblemText(message: scanError, font: Theme.label)
+                    }
+                    if draftLocked {
+                        Text(Copy.Write.privateDraftLocked).font(Theme.reading).foregroundStyle(Theme.ink)
+                        UnlockButton()
+                    }
+                    PaperCard {
+                        VStack(alignment: .leading, spacing: 16) {
+                            if showsTitle {
+                                titleBlock
+                                    .transition(reduceMotion ? .opacity : .move(edge: .top).combined(with: .opacity))
                             }
-                            TextField(Copy.Write.promptPlaceholder, text: $legacyParts[index].text, axis: .vertical)
-                                .font(Theme.reading)
-                                .foregroundStyle(Theme.ink)
-                                .lineLimit(2...)
-                                .writingToolsBehavior(.disabled)
-                                .accessibilityLabel(legacyParts[index].label ?? Copy.Write.bodyLabel)
+                            if isLegacy {
+                                ForEach(legacyParts.indices, id: \.self) { index in
+                                    VStack(alignment: .leading, spacing: 6) {
+                                        if let label = legacyParts[index].label {
+                                            Text(label).font(Theme.label).foregroundStyle(Theme.muted)
+                                        }
+                                        TextField(Copy.Write.promptPlaceholder, text: $legacyParts[index].text, axis: .vertical)
+                                            .font(Theme.writing)
+                                            .foregroundStyle(Theme.ink)
+                                            .lineLimit(2...)
+                                            .writingToolsBehavior(.disabled)
+                                            .accessibilityLabel(legacyParts[index].label ?? Copy.Write.bodyLabel)
+                                    }
+                                }
+                            } else {
+                                TextField(Copy.Home.writePlaceholder, text: $text, axis: .vertical)
+                                    .font(longWriting ? Theme.writing : Theme.reading)
+                                    .lineSpacing(longWriting ? 3 : 4)
+                                    .foregroundStyle(Theme.ink)
+                                    .lineLimit(12...)
+                                    .focused($bodyFocused)
+                                    .writingToolsBehavior(.disabled)
+                                    .accessibilityLabel(Copy.Write.bodyLabel)
+                                    .accessibilityIdentifier("write-body")
+                            }
                         }
                     }
-                } else {
-                    TextField(Copy.Home.writePlaceholder, text: $text, axis: .vertical)
-                        .font(Theme.reading)
-                        .lineSpacing(4)
-                        .foregroundStyle(Theme.ink)
-                        .lineLimit(12...)
-                        .focused($bodyFocused)
-                        .writingToolsBehavior(.disabled)
-                        .accessibilityLabel(Copy.Write.bodyLabel)
+                    if isAnswerToPrivate {
+                        Text(Copy.Answer.privateNote).font(Theme.label).foregroundStyle(Theme.muted)
+                    } else {
+                        AudiencePicker(audience: $audience)
+                        AudienceHint(audience: audience)
+                    }
                 }
-                // Hints live with the page, not in the footer, so the footer never covers the writing.
-                if isAnswerToPrivate {
-                    Text(Copy.Answer.privateNote).font(Theme.label).foregroundStyle(Theme.muted)
-                } else {
-                    if typeSize.isAccessibilitySize { AudiencePicker(audience: $audience) }
-                    AudienceHint(audience: audience)
+                .pagePadding()
+                .padding(.top, 12)
+                .padding(.bottom, 24)
+                .animation(reduceMotion ? nil : .easeOut(duration: 0.25), value: showsTitle)
+            }
+            .scrollDismissesKeyboard(.interactively)
+            .background(Theme.ground.ignoresSafeArea())
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(Copy.Write.cancel, action: cancel)
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(Copy.Write.save, action: save)
+                        .disabled(Note.isBlank(parts) || readingScan)
+                        .fontWeight(.semibold)
                 }
             }
-            .padding(.horizontal, 28)
-            .padding(.top, 24)
-            .padding(.bottom, 24)
         }
-        .scrollDismissesKeyboard(.interactively)
-        .safeAreaInset(edge: .bottom) { footer }
-        .background(Theme.ground.ignoresSafeArea())
         .onAppear(perform: prepare)
         .onChange(of: text) { _, _ in keepDraft() }
         .onChange(of: title) { _, _ in keepDraft() }
@@ -122,7 +150,6 @@ struct WriteView: View {
             }
         }
         .onChange(of: audience) { _, now in
-            // Choosing Private after the app has been away doesn't put the lock cover up straight away.
             if now == .private, store.privateUnlocked || !mustSeal { epoch = store.lockEpoch }
         }
         .onChange(of: store.lockEpoch) { _, _ in bodyFocused = false }
@@ -132,7 +159,6 @@ struct WriteView: View {
             if draftLocked { restoreDraft(merging: true) }
         }
         .privacyCover(showsPrivate: showsPrivate, openedAtEpoch: epoch, close: closeFromCover)
-        // Nothing can be discarded from behind the app lock: open questions close when it comes up.
         .onChange(of: store.appLocked) { _, locked in
             if locked { confirmDiscard = false; confirmCloseNoKey = false }
         }
@@ -140,35 +166,159 @@ struct WriteView: View {
             Button(Copy.Write.closeAnyway, role: .destructive) { finish() }
             Button(Copy.Write.keepWriting, role: .cancel) {}
         }
-        .interactiveDismissDisabled(true)
+        .interactiveDismissDisabled(hasChanges && !Note.isBlank(parts))
         .confirmationDialog(
             editing == nil ? Copy.Write.discardNote : Copy.Write.discardChanges,
             isPresented: $confirmDiscard,
             titleVisibility: .visible
         ) {
             Button(Copy.Write.discard, role: .destructive) {
-                // A private draft still waiting behind Unlock is never discarded with this page.
                 if !draftLocked { store.clearDraft(draftKey) }
                 finish()
             }
             Button(Copy.Write.keepWriting, role: .cancel) {}
         }
+        .sheet(isPresented: $pickingDate) { dateSheet }
+        .confirmationDialog(Copy.Write.scanPage, isPresented: $scanChoice, titleVisibility: .visible) {
+            if UIImagePickerController.isSourceTypeAvailable(.camera) {
+                Button(Copy.Write.scanCamera) { showCamera = true }
+            }
+            Button(Copy.Write.scanPhotos) { photoPick = true }
+            Button(Copy.Write.cancel, role: .cancel) {}
+        }
+        .photosPicker(isPresented: $photoPick, selection: $photoItem, matching: .images)
+        .onChange(of: photoItem) { _, item in
+            Task { await loadPhoto(item) }
+        }
+        .fullScreenCover(isPresented: $showCamera) {
+            CameraPicker(
+                onImage: { image in
+                    showCamera = false
+                    cropImage = image
+                },
+                onCancel: { showCamera = false }
+            )
+            .ignoresSafeArea()
+        }
+        .fullScreenCover(isPresented: Binding(get: { cropImage != nil }, set: { if !$0 { cropImage = nil } })) {
+            if let cropImage {
+                CropScanView(
+                    image: cropImage,
+                    onCancel: { self.cropImage = nil },
+                    onRead: { cropped in
+                        self.cropImage = nil
+                        Task { await readScan(cropped) }
+                    }
+                )
+            }
+        }
+        .accessibilityIdentifier("write-sheet")
     }
 
-    private var footer: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Rule()
-            if let error = store.saveError {
-                ProblemText(message: error, font: Theme.label)
+    private var dateAndScan: some View {
+        HStack(alignment: .center, spacing: 12) {
+            Button {
+                pickingDate = true
+            } label: {
+                HStack(spacing: 4) {
+                    Text(pageDate)
+                    Image(systemName: "chevron.down")
+                        .font(.caption.weight(.semibold))
+                }
+                .font(Theme.label)
+                .foregroundStyle(Theme.ink)
+                .frame(minHeight: Theme.minTarget)
             }
-            if !isAnswerToPrivate && !typeSize.isAccessibilitySize {
-                AudiencePicker(audience: $audience)
+            .buttonStyle(InkButtonStyle())
+            .accessibilityLabel(Copy.Write.dateWritten)
+            .accessibilityValue(pageDate)
+            Spacer()
+            if editing == nil, !isLegacy {
+                Button {
+                    scanChoice = true
+                } label: {
+                    Label(scannedOnce ? Copy.Write.scanAgain : Copy.Write.scanPage, systemImage: "doc.viewfinder")
+                        .font(Theme.label.weight(.semibold))
+                        .foregroundStyle(Theme.accent)
+                        .frame(minHeight: Theme.minTarget)
+                }
+                .buttonStyle(InkButtonStyle())
             }
-            WritingActions(saveTitle: Copy.Write.save, canSave: !Note.isBlank(parts), cancel: cancel, save: save)
         }
-        .padding(.horizontal, 28)
-        .padding(.bottom, 8)
-        .background(Theme.ground)
+    }
+
+    private var titleBlock: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if title.isEmpty {
+                Text(Copy.Write.titleOffer).font(Theme.label).foregroundStyle(Theme.muted)
+            }
+            TextField(Copy.Write.titlePlaceholder, text: $title)
+                .font(Theme.title)
+                .foregroundStyle(Theme.ink)
+                .frame(minHeight: Theme.minTarget)
+                .writingToolsBehavior(.disabled)
+                .accessibilityLabel(Copy.Write.titlePlaceholder)
+            Rule()
+        }
+    }
+
+    private var dateSheet: some View {
+        NavigationStack {
+            VStack(alignment: .leading, spacing: 16) {
+                DatePicker(
+                    Copy.Write.dateWritten,
+                    selection: $createdAt,
+                    in: ...Date(),
+                    displayedComponents: .date
+                )
+                .datePickerStyle(.graphical)
+                .tint(Theme.accent)
+                Text(Copy.Write.dateHint)
+                    .font(Theme.label)
+                    .foregroundStyle(Theme.muted)
+                Spacer()
+            }
+            .pagePadding()
+            .padding(.top, 12)
+            .background(Theme.ground.ignoresSafeArea())
+            .navigationTitle(Copy.Write.dateWritten)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") {
+                        createdAt = Note.creationDate(on: createdAt)
+                        pickingDate = false
+                    }
+                }
+            }
+        }
+        .presentationDetents([.medium, .large])
+    }
+
+    private func loadPhoto(_ item: PhotosPickerItem?) async {
+        guard let item else { return }
+        if let data = try? await item.loadTransferable(type: Data.self), let image = UIImage(data: data) {
+            cropImage = image
+        }
+        photoItem = nil
+    }
+
+    private func readScan(_ image: UIImage) async {
+        readingScan = true
+        scanError = nil
+        let recognized = await PageOCR.recognize(image)
+        readingScan = false
+        guard let recognized else {
+            scanError = Copy.Write.scanFailed
+            return
+        }
+        if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            text = recognized
+        } else {
+            text += "\n\n" + recognized
+        }
+        scannedOnce = true
+        scanNotice = true
     }
 
     private func cancel() {
@@ -185,8 +335,6 @@ struct WriteView: View {
         dismiss()
     }
 
-    /// Leaving from the lock cover keeps the writing as a sealed draft. When it can't be kept (no key yet, an old
-    /// morning or evening note, or new text typed while another draft waits), it asks first.
     private func closeFromCover() {
         let unsaved = hasChanges && !Note.isBlank(parts)
         if !draftLocked && !isLegacy && store.canSealDrafts {
@@ -202,7 +350,6 @@ struct WriteView: View {
     }
 
     private func keepDraft() {
-        // While a private draft waits behind Unlock, new typing isn't drafted, so it can't replace that draft.
         guard prepared, !finished, !draftLocked, !isLegacy else { return }
         if !hasChanges {
             store.clearDraft(draftKey)
@@ -216,29 +363,30 @@ struct WriteView: View {
         store.clearSaveError()
         epoch = store.lockEpoch
         if let editing {
-            // A private note that can't be opened (locked, or its key missing) is never edited blank.
             guard let existing = store.parts(of: editing) else {
                 dismiss()
                 return
             }
             audience = editing.audience
             title = store.title(of: editing) ?? ""
+            createdAt = editing.createdAt
             if existing.count == 1, existing[0].label == nil {
                 text = existing[0].text
             } else {
                 legacyParts = existing
             }
+        } else {
+            createdAt = Date()
         }
         startText = text
         startTitle = title
         startAudience = audience
+        startDate = createdAt
         restoreDraft()
         prepared = true
         if editing == nil && !draftLocked { bodyFocused = true }
     }
 
-    /// Brings back a kept draft. With `merging`, anything typed while the draft waited behind Unlock goes after it,
-    /// and the page becomes Private, so nothing is lost and nothing private is shared.
     private func restoreDraft(merging: Bool = false) {
         guard !isLegacy else { return }
         switch store.draft(draftKey) {
@@ -264,13 +412,14 @@ struct WriteView: View {
     private func save() {
         let saved: Bool
         let chosenTitle = showsTitle ? title : nil
+        let filed = Note.clampedCreationDate(createdAt)
         if let editing {
             saved = store.update(editing.id, audience: audience, parts: parts, title: chosenTitle)
+            if saved { store.setCreatedAt(editing.id, to: filed) }
         } else {
-            saved = store.add(audience: audience, parts: parts, title: chosenTitle)
+            saved = store.add(audience: audience, parts: parts, title: chosenTitle, at: filed)
         }
         if saved {
-            // Saving an edit replaces the text any waiting draft of it held, so that draft goes too.
             if !draftLocked || editing != nil { store.clearDraft(draftKey) }
             Haptics.saved()
             finish()
@@ -278,29 +427,42 @@ struct WriteView: View {
     }
 }
 
-/// For them or Private, as two words. The chosen one is underlined in the accent.
+/// For my children or Only me, as a clear switch. Only me uses a cool slate tint and a lock.
 struct AudiencePicker: View {
     @Binding var audience: Audience
 
     var body: some View {
-        ActionRow {
-            option(Copy.Write.forThem, .forThem)
-            option(Copy.Write.privateLabel, .private)
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 0) {
+                option(Copy.Write.forThem, .forThem, lock: false)
+                option(Copy.Write.privateLabel, .private, lock: true)
+            }
+            .padding(4)
+            .background(audience == .private ? Theme.slate : Theme.paper, in: Capsule())
+            .overlay(Capsule().stroke(Theme.rule, lineWidth: 1))
         }
+        .sensoryFeedback(.selection, trigger: audience)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Copy.Write.audienceLabel)
     }
 
-    private func option(_ title: String, _ value: Audience) -> some View {
+    private func option(_ title: String, _ value: Audience, lock: Bool) -> some View {
         Button { audience = value } label: {
-            Text(title)
-                .font(.system(.body).weight(audience == value ? .semibold : .medium))
-                .foregroundStyle(audience == value ? Theme.ink : Theme.muted)
-                .underline(audience == value, color: Theme.accent)
-                .frame(minHeight: Theme.minTarget)
-                .contentShape(Rectangle())
+            HStack(spacing: 6) {
+                if lock {
+                    Image(systemName: audience == .private ? "lock.fill" : "lock")
+                        .font(.footnote)
+                        .accessibilityHidden(true)
+                }
+                Text(title)
+                    .font(.system(.body).weight(audience == value ? .semibold : .medium))
+            }
+            .foregroundStyle(audience == value ? Theme.ink : Theme.muted)
+            .frame(maxWidth: .infinity, minHeight: Theme.minTarget)
+            .background(audience == value ? Theme.ground : Color.clear, in: Capsule())
+            .contentShape(Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(InkButtonStyle())
         .accessibilityAddTraits(audience == value ? [.isSelected] : [])
     }
 }
@@ -315,7 +477,7 @@ struct AudienceHint: View {
     }
 }
 
-/// Cancel and Save as words at the bottom of a writing sheet, within thumb reach. They stack at large text sizes.
+/// Cancel and Save as words, kept for the answer sheet.
 struct WritingActions: View {
     let saveTitle: String
     let canSave: Bool

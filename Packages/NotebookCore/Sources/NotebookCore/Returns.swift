@@ -12,10 +12,23 @@ import Foundation
 ///    29 February count as 28 February in other years.
 /// 5. Otherwise, a note that has never come back goes first; after that, the one that came back longest ago.
 /// 6. A note marked Keep counts as having come back `keptHead` earlier than it did, so it returns more often.
+///    The head start is at least 14 days, and grows with the notebook's age so Keep still matters after several years.
 /// 7. Within the notes left by rule 4, the one that came back most recently is skipped, unless it is the only one.
 /// 8. Ties go to the older note.
 public enum Returns {
+    /// The shortest Keep head start: 14 days, as decided 9 Dec 2026.
     public static let keptHead: TimeInterval = 14 * 24 * 60 * 60
+    /// Keep never counts as more than 60 days earlier, so a kept note does not crowd out the rest.
+    public static let keptHeadCap: TimeInterval = 60 * 24 * 60 * 60
+
+    /// How far Keep moves a note forward. At least 14 days; about one day for every 24 days the notebook has
+    /// existed, capped at 60 days, so Return more stays meaningful in a multi-year notebook.
+    public static func keptHead(for notes: [Note], now: Date) -> TimeInterval {
+        let originals = notes.filter { !$0.isAnswer }
+        guard let oldest = originals.map(\.createdAt).min() else { return keptHead }
+        let span = max(0, now.timeIntervalSince(oldest))
+        return min(keptHeadCap, max(keptHead, span / 24))
+    }
 
     /// The note already chosen today, if any: the one whose `lastReturnedAt` falls today. Returned whether or not
     /// private notes are locked; the screen decides whether its text can show.
@@ -39,6 +52,25 @@ public enum Returns {
         return false
     }
 
+    /// Every note written on this day of the year in an earlier year, newest year first. Used to page "1 of N"
+    /// when more than one past note shares today's month and day.
+    public static func anniversaries(
+        from notes: [Note],
+        now: Date,
+        privateUnlocked: Bool,
+        calendar: Calendar = .current
+    ) -> [Note] {
+        let startOfToday = calendar.startOfDay(for: now)
+        return notes
+            .filter { note in
+                !note.isAnswer
+                    && note.createdAt < startOfToday
+                    && (note.audience == .forThem || privateUnlocked)
+                    && isAnniversary(note, now: now, calendar: calendar)
+            }
+            .sorted { $0.createdAt > $1.createdAt }
+    }
+
     public static func pick(
         from notes: [Note],
         now: Date,
@@ -57,9 +89,10 @@ public enum Returns {
         if candidates.count > 1, let lastShown {
             candidates.removeAll { $0.id == lastShown.id }
         }
+        let head = keptHead(for: notes, now: now)
         func effective(_ note: Note) -> Date? {
             guard let last = note.lastReturnedAt else { return nil }
-            return note.isKept ? last.addingTimeInterval(-keptHead) : last
+            return note.isKept ? last.addingTimeInterval(-head) : last
         }
         return candidates.min { a, b in
             switch (effective(a), effective(b)) {

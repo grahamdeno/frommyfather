@@ -22,9 +22,12 @@ Anything below uploads a build or changes something live. Check this list before
 Everything not listed here uploads and deploys nothing. If you find a trigger that isn't listed, stop and add it.
 
 - `.github/workflows/ci.yml` runs on every pull request and every push to `main` (code changes only). It runs the
-  privacy guard, the NotebookCore tests and a simulator build. It uploads nothing and writes nothing to App Store Connect.
+ privacy guard, the NotebookCore tests and a simulator build. It uploads nothing and writes nothing to App Store Connect.
+- `.github/workflows/simulator-screenshots.yml` runs on every pull request and by hand (`workflow_dispatch`). It
+ builds the iPhone app for the iOS Simulator, runs a UI test with fictional demo notes, and uploads PNG screenshots
+ as workflow artifacts. It uploads nothing to TestFlight and writes nothing to App Store Connect.
 - There is no `testflight` branch trigger, no `release` branch, no site and no listing workflow yet. A merge to
-  `main` uploads and deploys nothing.
+ `main` uploads and deploys nothing.
 - Any change to a workflow, branch or path trigger updates this list in the same PR.
 
 ## Rules that must never be missed
@@ -62,10 +65,11 @@ Everything not listed here uploads and deploys nothing. If you find a trigger th
 
 ## Product design rules
 
-- Three places, as words at the bottom: Today (what came back, and a blank line to write on), Notes, Family.
+- Three places: Today (what came back, and a place to write), Notes, Family. The tab bar uses those words, with a
+  restrained symbol beside each.
 - No prompts. A note is a blank page; a long one is offered a title.
-- Actions are plain words, never icon-only or boxed, at least 44 points tall.
-- No streaks, counts, badges or mood scores. No exclamation marks, no guilt copy.
+- Actions are words, at least 44 points tall. The day's main write and return actions may sit in a filled shape.
+- No streaks, mood scores, or guilt copy. No exclamation marks.
 - A note never moves, changes or disappears unless the person did it.
 - Text grows with the person's text size. Light and dark. AA contrast for every pair (docs/design-system/README.md).
 - Copy lives in `App/Copy.swift`; the copy deck in docs/plan.md matches it.

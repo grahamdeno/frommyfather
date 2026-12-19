@@ -30,6 +30,11 @@ final class NotebookStore {
     private(set) var appLocked = false
     @ObservationIgnored private var autoPromptedAt: Int?
     private(set) var appLockMessage: String?
+    /// Brief confirmation on Today after a save.
+    private(set) var savedBanner = false
+    /// A note waiting out the undo window. Hidden from lists and the family copy until the window ends.
+    private(set) var pendingDeleteIDs: Set<UUID> = []
+    private(set) var pendingDeleteMessage: String?
 
     private let fileURL: URL
     private let defaults: UserDefaults
@@ -41,6 +46,10 @@ final class NotebookStore {
     /// iCloud's listing of the family folder, fetched once per launch before the folder can be claimed.
     @ObservationIgnored private var iCloudNames: Set<String>?
     @ObservationIgnored private var draftTasks: [String: Task<Void, Never>] = [:]
+    @ObservationIgnored private var pendingDeleteTask: Task<Void, Never>?
+    @ObservationIgnored private var savedBannerTask: Task<Void, Never>?
+    /// Screenshot demo notes stay in memory and are never written over a real notebook.
+    @ObservationIgnored private var screenshotDemo = false
 
     static let lastExportKey = "lastFamilyExport"
     static let keepExplainedKey = "keepExplained"
@@ -57,6 +66,11 @@ final class NotebookStore {
         self.fileURL = fileURL ?? support.appendingPathComponent("Notebook/notebook.json")
         self.defaults = defaults
         load()
+        if ScreenshotSeed.isEnabled {
+            screenshotDemo = true
+            notebook = Notebook()
+            ScreenshotSeed.apply(to: &notebook)
+        }
         if let data = defaults.data(forKey: Self.lastExportKey) {
             lastExport = try? JSONDecoder().decode(FamilyFolder.Result.self, from: data)
         }
@@ -69,19 +83,41 @@ final class NotebookStore {
 
     var hasStarted: Bool { notebook.familyName != nil }
 
-    var notesNewestFirst: [Note] { notebook.notes.sorted { $0.createdAt > $1.createdAt } }
+    var notesNewestFirst: [Note] { visibleNotes.sorted { $0.createdAt > $1.createdAt } }
+
+    /// Notes still in the notebook, minus any waiting out a delete undo window.
+    var visibleNotes: [Note] {
+        notebook.notes.filter { !pendingDeleteIDs.contains($0.id) }
+    }
+
+    var notebookForExport: Notebook {
+        var copy = notebook
+        copy.notes = visibleNotes
+        return copy
+    }
+
+    var forThemCount: Int {
+        visibleNotes.filter { $0.audience == .forThem && !$0.isAnswer && !Note.isBlank($0.parts) }.count
+    }
+
+    var hasUnfinishedNewDraft: Bool {
+        switch draft("new") {
+        case .none: return false
+        case .locked, .ready: return true
+        }
+    }
 
     /// The note that came back this visit, read live so an edit shows at once.
     var returned: Note? {
         guard let returnedID else { return nil }
-        return notebook.notes.first { $0.id == returnedID }
+        return visibleNotes.first { $0.id == returnedID }
     }
 
     /// True when only private notes could come back, and they are locked.
     func privateNotesWaiting(now: Date = Date()) -> Bool {
         guard !privateUnlocked else { return false }
         let start = Calendar.current.startOfDay(for: now)
-        return notebook.notes.contains { $0.audience == .private && !$0.isAnswer && $0.createdAt < start }
+        return visibleNotes.contains { $0.audience == .private && !$0.isAnswer && $0.createdAt < start }
     }
 
     // MARK: Loading and saving
@@ -106,6 +142,7 @@ final class NotebookStore {
     @discardableResult
     private func persist() -> Bool {
         guard loadError == nil else { return false }
+        if screenshotDemo { return true }
         do {
             try NotebookFile.save(notebook, to: fileURL)
         } catch {
@@ -150,7 +187,7 @@ final class NotebookStore {
     ) -> Bool {
         guard !Note.isBlank(parts) else { return false }
         let draft = Note(
-            createdAt: Note.wholeSecond(date),
+            createdAt: Note.clampedCreationDate(date),
             kind: kind,
             audience: audience,
             parts: parts,
@@ -158,11 +195,13 @@ final class NotebookStore {
             timeZoneID: TimeZone.current.identifier,
             title: Self.cleanTitle(title)
         )
-        return commit(text: Self.openedForm(title: title, parts: parts)) { notebook in
+        let ok = commit(text: Self.openedForm(title: title, parts: parts)) { notebook in
             let stored = try self.prepare(draft, notebook: &notebook)
             notebook.notes.append(stored)
             return stored.id
         }
+        if ok { markSaved() }
+        return ok
     }
 
     /// Answers an earlier note. An answer to a private note is always private.
@@ -174,12 +213,12 @@ final class NotebookStore {
 
     /// The answers to a note, oldest first.
     func answers(to note: Note) -> [Note] {
-        notebook.notes.filter { $0.replyTo == note.id }.sorted { $0.createdAt < $1.createdAt }
+        visibleNotes.filter { $0.replyTo == note.id }.sorted { $0.createdAt < $1.createdAt }
     }
 
     /// Notes that aren't answers, newest first.
     var originalsNewestFirst: [Note] {
-        notebook.notes.filter { !$0.isAnswer }.sorted { $0.createdAt > $1.createdAt }
+        visibleNotes.filter { !$0.isAnswer }.sorted { $0.createdAt > $1.createdAt }
     }
 
     func toggleKeep(_ id: UUID) {
@@ -235,27 +274,90 @@ final class NotebookStore {
             let answerIDs = notebook.notes.filter { $0.replyTo == id }.map { "edit." + $0.id.uuidString }
             sealDrafts(["answer." + id.uuidString] + answerIDs)
         }
+        if saved { markSaved() }
         return saved
     }
 
-    /// Returns false, changes nothing, and sets `saveError` if the deletion could not be saved.
+    /// Changes a note's creation date, for a scanned journal entry filed under the day it was written.
+    @discardableResult
+    func setCreatedAt(_ id: UUID, to date: Date, now: Date = Date()) -> Bool {
+        guard let index = notebook.notes.firstIndex(where: { $0.id == id }) else { return false }
+        let before = notebook
+        notebook.notes[index].createdAt = Note.clampedCreationDate(date, now: now)
+        guard persist() else {
+            notebook = before
+            saveError = Copy.Errors.cannotSave
+            return false
+        }
+        return true
+    }
+
+    /// Hides a note (and its answers) and starts a short undo window. Permanent removal happens when the window
+    /// ends, or when the app leaves the screen. Returns false if the note is missing.
     @discardableResult
     func delete(_ id: UUID) -> Bool {
+        commitPendingDelete()
+        guard notebook.notes.contains(where: { $0.id == id }) else { return false }
+        var ids: Set<UUID> = [id]
+        for answer in notebook.notes where answer.replyTo == id { ids.insert(answer.id) }
+        pendingDeleteIDs = ids
+        pendingDeleteMessage = Copy.Notes.deleted
+        if let returnedID, ids.contains(returnedID) { self.returnedID = nil }
+        pendingDeleteTask?.cancel()
+        pendingDeleteTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(5))
+            guard !Task.isCancelled else { return }
+            self?.commitPendingDelete()
+        }
+        scheduleExport()
+        return true
+    }
+
+    func undoDelete() {
+        pendingDeleteTask?.cancel()
+        pendingDeleteTask = nil
+        pendingDeleteIDs = []
+        pendingDeleteMessage = nil
+        scheduleExport()
+        showToday()
+    }
+
+    /// Writes the pending deletion to disk. Called when the undo window ends or the app leaves the screen.
+    func commitPendingDelete() {
+        pendingDeleteTask?.cancel()
+        pendingDeleteTask = nil
+        let ids = pendingDeleteIDs
+        pendingDeleteIDs = []
+        pendingDeleteMessage = nil
+        guard !ids.isEmpty else { return }
         let before = notebook
-        // Deleting a note deletes its answers too.
-        notebook = notebook.removing(id)
+        for id in ids {
+            notebook = notebook.removing(id)
+            opened[id] = nil
+            clearDraft("edit." + id.uuidString)
+            clearDraft("answer." + id.uuidString)
+        }
         guard persist() else {
             notebook = before
             saveError = Copy.Errors.cannotDelete
-            return false
+            pendingDeleteIDs = ids
+            pendingDeleteMessage = Copy.Notes.deleted
+            return
         }
         saveError = nil
-        opened[id] = nil
-        if returnedID == id { returnedID = nil }
-        clearDraft("edit." + id.uuidString)
-        clearDraft("answer." + id.uuidString)
-        return true
     }
+
+    func markSaved() {
+        savedBanner = true
+        savedBannerTask?.cancel()
+        savedBannerTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(2.4))
+            guard !Task.isCancelled else { return }
+            self?.savedBanner = false
+        }
+    }
+
+    func dismissSavedBanner() { savedBanner = false }
 
     /// Applies a change and saves; if either step fails, nothing changes and `saveError` says why. The screen never
     /// shows a note that isn't on disk.
@@ -358,10 +460,12 @@ final class NotebookStore {
     }
 
     /// Face ID (or the passcode). Unlocks private notes, and the app too when the app lock is up.
+    /// Always asks, even when the overall App Lock is off, so "Only me" stays locked on the devices.
     func unlockPrivate() async {
         unlockMessage = nil
         let context = LAContext()
         context.localizedCancelTitle = Copy.Private.cancel
+        context.touchIDAuthenticationAllowableReuseDuration = 0
         var error: NSError?
         guard context.canEvaluatePolicy(.deviceOwnerAuthentication, error: &error) else {
             if appLocked {
@@ -377,6 +481,7 @@ final class NotebookStore {
         }
         let reason = appLocked ? Copy.AppLock.reason : Copy.Private.reason
         do {
+            // A fresh context with no reuse window: unlocking private notes always prompts.
             privateUnlocked = try await context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason)
         } catch {
             privateUnlocked = false
@@ -401,9 +506,11 @@ final class NotebookStore {
     // MARK: Coming back
 
     func didEnterBackground() {
+        commitPendingDelete()
         lockPrivate()
         lockEpoch += 1
         keepTip = false
+        savedBanner = false
         if appLockEnabled { appLocked = true }
     }
 
@@ -456,11 +563,11 @@ final class NotebookStore {
     func showToday(now: Date = Date()) {
         // Nothing is chosen behind the app lock: the day's note is picked when Today is actually seen.
         guard loadError == nil, hasStarted, !appLocked else { return }
-        if let chosen = Returns.today(from: notebook.notes, now: now) {
+        if let chosen = Returns.today(from: visibleNotes, now: now) {
             returnedID = chosen.id
             return
         }
-        guard let pick = Returns.pick(from: notebook.notes, now: now, privateUnlocked: privateUnlocked),
+        guard let pick = Returns.pick(from: visibleNotes, now: now, privateUnlocked: privateUnlocked),
               let index = notebook.notes.firstIndex(where: { $0.id == pick.id }) else {
             returnedID = nil
             return
@@ -468,6 +575,11 @@ final class NotebookStore {
         notebook.notes[index].lastReturnedAt = Note.wholeSecond(now)
         returnedID = pick.id
         persist()
+    }
+
+    /// Same-day notes from earlier years, for paging on Today.
+    func anniversaryNotes(now: Date = Date()) -> [Note] {
+        Returns.anniversaries(from: visibleNotes, now: now, privateUnlocked: privateUnlocked)
     }
 
     // MARK: Drafts
@@ -611,7 +723,7 @@ final class NotebookStore {
                 iCloudNames = await ICloudListing.names(in: notebook.familyFolderName)
             }
         }
-        let files = FamilyExport.files(for: notebook)
+        let files = FamilyExport.files(for: notebookForExport)
         let result = await copier.write(files, notebookID: id, subfolder: notebook.familyFolderName, iCloudNames: iCloudNames)
         lastExport = result
         if let data = try? JSONEncoder().encode(result) {

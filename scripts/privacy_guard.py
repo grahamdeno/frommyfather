@@ -44,7 +44,11 @@ ALLOWED_ENTITLEMENTS = {
     "com.apple.developer.ubiquity-container-identifiers": ["iCloud.com.grahamdeno.frommyfather"],
 }
 
-ALLOWED_USAGE_KEYS = {"NSFaceIDUsageDescription"}
+ALLOWED_USAGE_KEYS = {
+    "NSFaceIDUsageDescription",
+    "NSCameraUsageDescription",
+    "NSPhotoLibraryUsageDescription",
+}
 
 
 def violations_in_source(text):
@@ -65,7 +69,7 @@ def violations_in_plist(data):
     found = []
     for key in data:
         if key.startswith("NS") and key.endswith("UsageDescription") and key not in ALLOWED_USAGE_KEYS:
-            found.append(("permission", f"{key}: From My Father asks for no permission besides Face ID"))
+            found.append(("permission", f"{key}: From My Father asks only for Face ID, the camera, and a chosen photo"))
     if data.get("NSAppTransportSecurity"):
         found.append(("network", "NSAppTransportSecurity must not be set"))
     return found
@@ -172,6 +176,8 @@ def self_test():
         failures.append("extra permission not caught")
     if violations_in_plist({"NSFaceIDUsageDescription": "x"}):
         failures.append("false alarm on Face ID")
+    if violations_in_plist({"NSCameraUsageDescription": "x", "NSPhotoLibraryUsageDescription": "x"}):
+        failures.append("false alarm on camera or photo library")
     if not violations_in_package('.package(url: "https://github.com/x/y", from: "1.0.0")'):
         failures.append("remote package not caught")
     if not violations_in_plist({"NSAppTransportSecurity": {"NSAllowsArbitraryLoads": True}}):
@@ -222,7 +228,7 @@ def main():
         print(f"::error file={path.relative_to(ROOT)}::{name}: {why}")
     if problems:
         return 1
-    print("Privacy guard passed: no network, no cloud database, no SDKs, only the allowed entitlements and Face ID.")
+    print("Privacy guard passed: no network, no cloud database, no SDKs, only the allowed entitlements and usage strings.")
     return 0
 
 

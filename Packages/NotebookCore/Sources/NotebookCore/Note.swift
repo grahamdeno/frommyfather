@@ -103,6 +103,23 @@ public struct Note: Codable, Identifiable, Equatable, Sendable {
         Date(timeIntervalSince1970: date.timeIntervalSince1970.rounded(.down))
     }
 
+    /// A creation date the writer chose: never later than `now`, kept to the whole second.
+    public static func clampedCreationDate(_ date: Date, now: Date = Date()) -> Date {
+        wholeSecond(min(date, now))
+    }
+
+    /// The day `day` at the clock time of `now`, never later than `now`. Used when a scanned journal entry is
+    /// filed under the date it was written.
+    public static func creationDate(on day: Date, now: Date = Date(), calendar: Calendar = .current) -> Date {
+        var parts = calendar.dateComponents([.year, .month, .day], from: day)
+        let time = calendar.dateComponents([.hour, .minute, .second], from: now)
+        parts.hour = time.hour
+        parts.minute = time.minute
+        parts.second = time.second
+        let combined = calendar.date(from: parts) ?? day
+        return clampedCreationDate(combined, now: now)
+    }
+
     /// True when no part has any visible text.
     public static func isBlank(_ parts: [NotePart]) -> Bool {
         parts.allSatisfy { $0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }

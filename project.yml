@@ -35,13 +35,29 @@ targets:
         SUPPORTS_MACCATALYST: NO
         SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: NO
         SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD: NO
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
+  FromMyFatherUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: UITests
+    dependencies:
+      - target: FromMyFather
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: com.grahamdeno.frommyfather.uitests
+        TEST_TARGET_NAME: FromMyFather
 schemes:
   FromMyFather:
     build:
       targets:
         FromMyFather: all
+        FromMyFatherUITests: [test]
     test:
       config: Debug
+      targets:
+        - FromMyFatherUITests
     run:
       config: Debug
     archive:

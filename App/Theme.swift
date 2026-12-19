@@ -2,13 +2,16 @@ import NotebookCore
 import SwiftUI
 
 /// Design tokens. Source of truth: docs/design-system/README.md.
-/// Paper and ink: warm light ground, deep indigo ink, one ink-blue accent. System serif (New York) for writing and
+/// Paper and ink: warm light ground, deep indigo ink, one Prussian accent. System serif (New York) for writing and
 /// reading, system sans for labels. All text uses Dynamic Type styles so it grows with the person's text size.
 enum Theme {
     static let ground = Color("Ground")
+    static let paper = Color("PaperElevated")
     static let ink = Color("Ink")
     static let muted = Color("Muted")
     static let accent = Color("AccentColor")
+    static let danger = Color("Danger")
+    static let slate = Color("Slate")
     static let rule = Color("Rule")
 
     static let reading = Font.system(.title3, design: .serif)
@@ -19,20 +22,51 @@ enum Theme {
     static let title = Font.system(.title2, design: .serif).weight(.medium)
     static let writing = Font.system(.body, design: .serif)
     static let heading = Font.system(.largeTitle, design: .serif)
+    static let timeVoice = Font.system(.subheadline, design: .serif).italic()
     static let label = Font.system(.subheadline)
     static let action = Font.system(.headline)
 
     static let pad: CGFloat = 28
+    static let padAccessible: CGFloat = 20
     static let minTarget: CGFloat = 44
+    static let cardRadius: CGFloat = 16
+
+    static func horizontalPad(for size: DynamicTypeSize) -> CGFloat {
+        size.isAccessibilitySize ? padAccessible : pad
+    }
 }
 
-/// A word button: actions are plain words, never icon-only or boxed, at least 44 points tall.
-/// Prominent words use the accent; others use the ink color. A chosen word (Kept) is underlined in the accent.
-/// A disabled word fades to the muted color.
+/// Horizontal page padding: 28 pt, or 20 pt at accessibility text sizes so lines stay readable.
+struct PagePadding: ViewModifier {
+    @Environment(\.dynamicTypeSize) private var typeSize
+    func body(content: Content) -> some View {
+        content.padding(.horizontal, Theme.horizontalPad(for: typeSize))
+    }
+}
+
+extension View {
+    func pagePadding() -> some View { modifier(PagePadding()) }
+}
+
+/// Gentle press: opacity and a small scale. Reduce Motion keeps the opacity change and drops the scale.
+struct InkButtonStyle: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .opacity(configuration.isPressed ? 0.55 : 1)
+            .scaleEffect(!reduceMotion && configuration.isPressed ? 0.98 : 1)
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: configuration.isPressed)
+    }
+}
+
+/// A word button: actions are words, at least 44 points tall. Prominent words use the accent; others use the ink.
+/// A chosen word is underlined in the accent. A disabled word fades to the muted color.
 struct WordButton: View {
     let title: String
     var prominent = false
     var chosen = false
+    var destructive = false
     let action: () -> Void
     @Environment(\.isEnabled) private var isEnabled
 
@@ -40,13 +74,80 @@ struct WordButton: View {
         Button(action: action) {
             Text(title)
                 .font(Theme.action)
-                .foregroundStyle(!isEnabled ? Theme.muted : (prominent ? Theme.accent : Theme.ink))
+                .foregroundStyle(foreground)
                 .underline(chosen, color: Theme.accent)
                 .frame(minWidth: Theme.minTarget, minHeight: Theme.minTarget, alignment: .leading)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(InkButtonStyle())
         .accessibilityAddTraits(chosen ? [.isSelected] : [])
+    }
+
+    private var foreground: Color {
+        if !isEnabled { return Theme.muted }
+        if destructive { return Theme.danger }
+        return prominent ? Theme.accent : Theme.ink
+    }
+}
+
+/// A filled action with a word, at least 44 pt tall. Used for the day's main write and return actions.
+struct FilledButton: View {
+    let title: String
+    var systemImage: String? = nil
+    var fill: Color = Theme.accent
+    let action: () -> Void
+    @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 8) {
+                if let systemImage {
+                    Image(systemName: systemImage)
+                        .accessibilityHidden(true)
+                }
+                Text(title)
+                    .font(Theme.action)
+            }
+            .foregroundStyle(labelColor)
+            .frame(maxWidth: .infinity, minHeight: Theme.minTarget)
+            .padding(.horizontal, 16)
+            .background(isEnabled ? fill : Theme.muted.opacity(0.35), in: Capsule())
+            .contentShape(Capsule())
+        }
+        .buttonStyle(InkButtonStyle())
+        .disabled(!isEnabled)
+    }
+
+    /// White on the light-mode accent; dark ink on the lighter dark-mode accent, so both meet AA.
+    private var labelColor: Color {
+        scheme == .dark ? Theme.ground : Color.white
+    }
+}
+
+/// A quieter filled action, used beside a primary one.
+struct SoftButton: View {
+    let title: String
+    var systemImage: String? = nil
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 8) {
+                if let systemImage {
+                    Image(systemName: systemImage)
+                        .accessibilityHidden(true)
+                }
+                Text(title)
+                    .font(Theme.action)
+            }
+            .foregroundStyle(Theme.ink)
+            .frame(maxWidth: .infinity, minHeight: Theme.minTarget)
+            .padding(.horizontal, 16)
+            .background(Theme.slate, in: Capsule())
+            .contentShape(Capsule())
+        }
+        .buttonStyle(InkButtonStyle())
     }
 }
 
@@ -92,7 +193,7 @@ struct PlaceHeading: View {
             .font(Theme.heading)
             .foregroundStyle(Theme.ink)
             .accessibilityAddTraits(.isHeader)
-            .padding(.top, 40)
+            .padding(.top, 12)
     }
 }
 
@@ -102,8 +203,8 @@ struct ActionRow<Content: View>: View {
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
-            HStack(spacing: 24) { content }
-            VStack(alignment: .leading, spacing: 0) { content }
+            HStack(spacing: 12) { content }
+            VStack(alignment: .leading, spacing: 8) { content }
         }
     }
 }
@@ -112,6 +213,18 @@ struct ActionRow<Content: View>: View {
 struct Rule: View {
     var body: some View {
         Theme.rule.frame(height: 1).accessibilityHidden(true)
+    }
+}
+
+/// Lifted paper for a returned note, a writing sheet, or a family status card.
+struct PaperCard<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        content
+            .padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Theme.paper, in: RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
     }
 }
 
@@ -130,5 +243,9 @@ enum Dates {
 
     static func whenCopied(_ date: Date) -> String {
         date.formatted(.relative(presentation: .named))
+    }
+
+    static func todayLine(_ date: Date = Date()) -> String {
+        date.formatted(.dateTime.weekday(.wide).month(.wide).day())
     }
 }
