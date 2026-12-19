@@ -7,7 +7,6 @@ struct MainView: View {
     @Environment(NotebookStore.self) private var store
     @Environment(\.scenePhase) private var phase
     @State private var place: Place = .today
-    @State private var settingsOpen = false
 
     var body: some View {
         TabView(selection: $place) {
@@ -23,15 +22,7 @@ struct MainView: View {
         }
         .sensoryFeedback(.selection, trigger: place)
         .background(Theme.ground.ignoresSafeArea())
-        .overlay(alignment: .topTrailing) {
-            SettingsButton { settingsOpen = true }
-                .padding(.trailing, 12)
-                .padding(.top, 2)
-        }
-        .onAppear {
-            if place == .today { store.showToday() }
-            if ScreenshotSeed.openSettings { settingsOpen = true }
-        }
+        .onAppear { if place == .today { store.showToday() } }
         .onChange(of: place) { _, now in if now == .today { store.showToday() } }
         .onChange(of: phase) { _, now in if now == .active, place == .today { store.showToday() } }
         .onChange(of: store.appLocked) { _, locked in if !locked, place == .today { store.showToday() } }
@@ -47,7 +38,6 @@ struct MainView: View {
                 DeleteUndoBanner()
             }
         }
-        .sheet(isPresented: $settingsOpen) { SettingsView() }
     }
 }
 
@@ -58,6 +48,7 @@ struct HomeView: View {
     @State private var writing = false
     @State private var answering: Note?
     @State private var openedNote: UUID?
+    @State private var settingsOpen = false
 
     var body: some View {
         NavigationStack {
@@ -98,8 +89,9 @@ struct HomeView: View {
                 .padding(.bottom, Theme.tabClearance)
             }
             .background(Theme.ground.ignoresSafeArea())
-            .toolbar(.hidden, for: .navigationBar)
             .navigationTitle(Copy.Tabs.today)
+            .navigationBarTitleDisplayMode(.inline)
+            .settingsToolbar(isPresented: $settingsOpen)
             .navigationDestination(item: $openedNote) { id in
                 NoteDetailView(noteID: id)
             }
@@ -108,6 +100,7 @@ struct HomeView: View {
         .sheet(item: $answering) { note in AnswerView(original: note) }
         .onAppear {
             if ScreenshotSeed.openWrite { writing = true }
+            if ScreenshotSeed.openSettings { settingsOpen = true }
         }
         .onChange(of: store.reopenDiscardedWrite) { _, reopen in
             if reopen {
@@ -142,7 +135,6 @@ struct HomeView: View {
                     .transition(.opacity)
             }
         }
-        .padding(.trailing, 44)
     }
 
     private var dayOne: some View {

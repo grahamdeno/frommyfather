@@ -8,6 +8,7 @@ struct NotesListView: View {
     @State private var filter: Filter = .all
     @State private var detailID: UUID?
     @State private var answering: Note?
+    @State private var settingsOpen = false
 
     enum Filter: String, CaseIterable, Identifiable {
         case all, kept, answered, privateOnly
@@ -132,14 +133,7 @@ struct NotesListView: View {
                         NavigationLink {
                             NoteDetailView(noteID: note.id)
                         } label: {
-                            HStack(alignment: .top) {
-                                NoteRow(note: note)
-                                Image(systemName: "chevron.right")
-                                    .font(.footnote.weight(.semibold))
-                                    .foregroundStyle(Theme.muted)
-                                    .padding(.top, 22)
-                                    .accessibilityHidden(true)
-                            }
+                            NoteRow(note: note)
                         }
                         .buttonStyle(InkButtonStyle())
                         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
@@ -171,6 +165,7 @@ struct NotesListView: View {
         .background(Theme.ground.ignoresSafeArea())
         .navigationTitle(Copy.Notes.title)
         .navigationBarTitleDisplayMode(.inline)
+        .settingsToolbar(isPresented: $settingsOpen)
         .searchable(text: $query, prompt: Copy.Notes.search)
         .accessibilityIdentifier("notes-screen")
         .navigationDestination(isPresented: Binding(

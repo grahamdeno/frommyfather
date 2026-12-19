@@ -45,8 +45,8 @@ Source: `App/Theme.swift`, `App/Assets.xcassets`.
 - **ActionRow:** word actions in a row that becomes a column at large text sizes.
 - **AudiencePicker:** For my children and Only me as a two-part switch. Only me uses the slate tint and a lock.
 - **Tabs:** a native tab bar: Today, Notes, Family, each with a simple symbol. VoiceOver reads the words.
-- **Settings:** a gear (`gearshape`) in the top-right of the three main places, 44 pt, VoiceOver reads Settings.
-  The sheet holds App lock, the name on the notes, and Backup and export.
+- **Settings:** a gear (`gearshape`) in each tab's navigation bar, VoiceOver reads Settings. The sheet holds
+  App lock as a native toggle, the name on the notes, and Backup and export.
 - **Year jump:** on Notes, when notes span two or more years, a quiet row of year words jumps to that year.
 - **Widget:** paper ground, ink text, New York for the returned note. When the app lock is on, the widget shows
   a locked line and no note text. Private notes never appear as text.

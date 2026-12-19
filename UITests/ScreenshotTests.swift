@@ -54,6 +54,11 @@ final class ScreenshotTests: XCTestCase {
                 app.staticTexts["Settings"].waitForExistence(timeout: 10)
                     || app.buttons["Done"].waitForExistence(timeout: 2)
             )
+            XCTAssertTrue(
+                app.switches["Lock with Face ID"].waitForExistence(timeout: 4)
+                    || app.switches["Lock with your passcode"].waitForExistence(timeout: 2)
+                    || app.staticTexts["Lock with Face ID"].waitForExistence(timeout: 2)
+            )
         }
     }
 

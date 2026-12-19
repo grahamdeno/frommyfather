@@ -208,7 +208,6 @@ struct PlaceHeading: View {
             .foregroundStyle(Theme.ink)
             .accessibilityAddTraits(.isHeader)
             .padding(.top, 12)
-            .padding(.trailing, 44)
     }
 }
 

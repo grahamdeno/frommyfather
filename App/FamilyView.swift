@@ -9,6 +9,7 @@ struct FamilyView: View {
     @State private var previewURL: URL?
     @State private var previewURLs: [URL] = []
     @State private var bookURL: URL?
+    @State private var settingsOpen = false
     @Environment(\.scenePhase) private var phase
 
     private var status: String {
@@ -74,7 +75,8 @@ struct FamilyView: View {
         }
         .background(Theme.ground.ignoresSafeArea())
         .navigationTitle(Copy.Family.title)
-        .toolbar(.hidden, for: .navigationBar)
+        .navigationBarTitleDisplayMode(.inline)
+        .settingsToolbar(isPresented: $settingsOpen)
         .quickLookPreview($previewURL, in: previewURLs)
         .onAppear { removePreviewFiles() }
         .onChange(of: phase) { _, now in
@@ -225,7 +227,7 @@ struct FamilyView: View {
     }
 }
 
-/// The app lock setting, as plain words. On Welcome it is offered once; on Family it explains itself.
+/// The app lock offer, as plain words. Shown once after the first saved note. Settings uses a toggle.
 struct AppLockChoice: View {
     @Environment(NotebookStore.self) private var store
     let offer: Bool

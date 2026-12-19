@@ -12,7 +12,7 @@ struct SettingsView: View {
                 VStack(alignment: .leading, spacing: 24) {
                     PlaceHeading(text: Copy.Settings.title)
                     section(Copy.Settings.lockHeading) {
-                        AppLockChoice(offer: false)
+                        AppLockToggle()
                     }
                     section(Copy.Settings.nameHeading) {
                         UnderlinedField(
@@ -74,20 +74,69 @@ struct SettingsView: View {
     }
 }
 
-/// A restrained gear with the word Settings for VoiceOver. Shown on the three main places.
-struct SettingsButton: View {
-    var action: () -> Void
+/// A native App lock switch. Turning it on still asks for Face ID or the passcode first.
+struct AppLockToggle: View {
+    @Environment(NotebookStore.self) private var store
+    @State private var working = false
 
     var body: some View {
-        Button(action: action) {
-            Image(systemName: "gearshape")
-                .font(.body.weight(.medium))
+        VStack(alignment: .leading, spacing: 8) {
+            Text(Copy.AppLock.body(store.unlockMethodName))
+                .font(.body)
                 .foregroundStyle(Theme.ink)
-                .frame(minWidth: Theme.minTarget, minHeight: Theme.minTarget)
-                .contentShape(Rectangle())
+            PaperCard {
+                Toggle(isOn: lockBinding) {
+                    Text(Copy.AppLock.turnOn(store.unlockMethodName))
+                        .font(Theme.action)
+                        .foregroundStyle(Theme.ink)
+                }
+                .tint(Theme.accent)
+                .disabled(working)
+                .frame(minHeight: Theme.minTarget)
+            }
+            if let message = store.appLockMessage {
+                ProblemText(message: message, font: Theme.label)
+            }
         }
-        .buttonStyle(InkButtonStyle())
-        .accessibilityLabel(Copy.Settings.open)
-        .accessibilityIdentifier("settings-button")
+    }
+
+    private var lockBinding: Binding<Bool> {
+        Binding(
+            get: { store.appLockEnabled },
+            set: { on in
+                working = true
+                Task {
+                    await store.setAppLock(on)
+                    working = false
+                }
+            }
+        )
+    }
+}
+
+/// The Settings gear in each tab's navigation bar. VoiceOver reads Settings.
+struct SettingsToolbar: ViewModifier {
+    @Binding var isPresented: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
+                        isPresented = true
+                    } label: {
+                        Image(systemName: "gearshape")
+                    }
+                    .accessibilityLabel(Copy.Settings.open)
+                    .accessibilityIdentifier("settings-button")
+                }
+            }
+            .sheet(isPresented: $isPresented) { SettingsView() }
+    }
+}
+
+extension View {
+    func settingsToolbar(isPresented: Binding<Bool>) -> some View {
+        modifier(SettingsToolbar(isPresented: isPresented))
     }
 }
