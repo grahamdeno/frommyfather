@@ -67,7 +67,7 @@ struct HomeView: View {
                 }
                 .pagePadding()
                 .padding(.top, 12)
-                .padding(.bottom, 24)
+                .padding(.bottom, Theme.tabClearance)
             }
             .background(Theme.ground.ignoresSafeArea())
             .toolbar(.hidden, for: .navigationBar)
@@ -258,13 +258,15 @@ struct ReturnedNote: View {
                         }
                         if anniversaryNotes.count > 1 {
                             HStack {
-                                WordButton(title: Copy.Home.laterAnniversary) {
-                                    page = (page + 1) % anniversaryNotes.count
-                                }
-                                Spacer()
                                 WordButton(title: Copy.Home.earlierAnniversary) {
-                                    page = (page - 1 + anniversaryNotes.count) % anniversaryNotes.count
+                                    page = min(page + 1, anniversaryNotes.count - 1)
                                 }
+                                .disabled(page >= anniversaryNotes.count - 1)
+                                Spacer()
+                                WordButton(title: Copy.Home.laterAnniversary) {
+                                    page = max(page - 1, 0)
+                                }
+                                .disabled(page <= 0)
                             }
                         }
                     }

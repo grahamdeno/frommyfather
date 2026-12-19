@@ -25,7 +25,8 @@ the archival crimson, and the word Delete is always shown.
   styles only. A short note reads at `.title2` on Today and `.title3` elsewhere; a longer one, and the writing
   sheet once a note runs long, reads at `.body` serif. Time-voice lines ("From you, a year ago today", answer dates)
   use New York italic. Place headings (Notes, Family) are `.largeTitle` serif in the page.
-- **Spacing:** 28 pt page padding; 20 pt at accessibility Dynamic Type sizes. 12 to 28 pt between groups.
+- **Spacing:** 28 pt page padding; 20 pt at accessibility Dynamic Type sizes. 12 to 28 pt between groups. Screens
+  under the tab bar keep 96 pt of bottom scroll space so the last line clears the floating tab bar.
 - **Fields:** the writing sheet sits on elevated paper. Other fields may keep a muted underline.
 - **Motion:** the day's returned note fades in over 0.6 s, once; with Reduce Motion on it simply appears. The title
   field on a long note eases in; Reduce Motion shows it at once. Buttons use a short press fade and a small scale,

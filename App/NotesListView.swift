@@ -112,7 +112,7 @@ struct NotesListView: View {
                 }
             }
             .pagePadding()
-            .padding(.bottom, 24)
+            .padding(.bottom, Theme.tabClearance)
         }
         .background(Theme.ground.ignoresSafeArea())
         .navigationTitle(Copy.Notes.title)
@@ -249,7 +249,8 @@ struct NoteDetailView: View {
                     }
                 }
                 .pagePadding()
-                .padding(.vertical, 12)
+                .padding(.top, 12)
+                .padding(.bottom, Theme.tabClearance)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
         }

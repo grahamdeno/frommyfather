@@ -75,7 +75,7 @@ struct FamilyView: View {
                 if store.legacyContactAdded { legacyCard }
             }
             .pagePadding()
-            .padding(.bottom, 24)
+            .padding(.bottom, Theme.tabClearance)
         }
         .background(Theme.ground.ignoresSafeArea())
         .navigationTitle(Copy.Family.title)

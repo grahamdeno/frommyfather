@@ -62,6 +62,7 @@ struct WriteView: View {
         return text != startText || title != startTitle || audience != startAudience || !Calendar.current.isDate(createdAt, inSameDayAs: startDate)
     }
     private var pageDate: String { Dates.long(createdAt) }
+    private var compactPageDate: String { Dates.compact(createdAt) }
     private var longWriting: Bool { Note.looksLong(text) || text.count > 280 }
 
     var body: some View {
@@ -216,34 +217,53 @@ struct WriteView: View {
     }
 
     private var dateAndScan: some View {
-        HStack(alignment: .center, spacing: 12) {
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .center, spacing: 12) {
+                dateButton
+                Spacer(minLength: 8)
+                scanButton
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                dateButton
+                scanButton
+            }
+        }
+    }
+
+    private var dateButton: some View {
+        Button {
+            pickingDate = true
+        } label: {
+            HStack(spacing: 4) {
+                Text(compactPageDate)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
+                Image(systemName: "chevron.down")
+                    .font(.caption.weight(.semibold))
+            }
+            .font(Theme.label)
+            .foregroundStyle(Theme.ink)
+            .fixedSize(horizontal: true, vertical: false)
+            .frame(minHeight: Theme.minTarget)
+        }
+        .buttonStyle(InkButtonStyle())
+        .accessibilityLabel(Copy.Write.dateWritten)
+        .accessibilityValue(pageDate)
+        .layoutPriority(1)
+    }
+
+    @ViewBuilder private var scanButton: some View {
+        if editing == nil, !isLegacy {
             Button {
-                pickingDate = true
+                scanChoice = true
             } label: {
-                HStack(spacing: 4) {
-                    Text(pageDate)
-                    Image(systemName: "chevron.down")
-                        .font(.caption.weight(.semibold))
-                }
-                .font(Theme.label)
-                .foregroundStyle(Theme.ink)
-                .frame(minHeight: Theme.minTarget)
+                Label(scannedOnce ? Copy.Write.scanAgain : Copy.Write.scanPage, systemImage: "doc.viewfinder")
+                    .font(Theme.label.weight(.semibold))
+                    .foregroundStyle(Theme.accent)
+                    .lineLimit(1)
+                    .frame(minHeight: Theme.minTarget)
             }
             .buttonStyle(InkButtonStyle())
-            .accessibilityLabel(Copy.Write.dateWritten)
-            .accessibilityValue(pageDate)
-            Spacer()
-            if editing == nil, !isLegacy {
-                Button {
-                    scanChoice = true
-                } label: {
-                    Label(scannedOnce ? Copy.Write.scanAgain : Copy.Write.scanPage, systemImage: "doc.viewfinder")
-                        .font(Theme.label.weight(.semibold))
-                        .foregroundStyle(Theme.accent)
-                        .frame(minHeight: Theme.minTarget)
-                }
-                .buttonStyle(InkButtonStyle())
-            }
         }
     }
 

@@ -30,6 +30,8 @@ enum Theme {
     static let padAccessible: CGFloat = 20
     static let minTarget: CGFloat = 44
     static let cardRadius: CGFloat = 16
+    /// Extra scroll space so the last line clears the floating iOS 26 tab bar.
+    static let tabClearance: CGFloat = 96
 
     static func horizontalPad(for size: DynamicTypeSize) -> CGFloat {
         size.isAccessibilitySize ? padAccessible : pad
@@ -231,6 +233,11 @@ struct PaperCard<Content: View>: View {
 enum Dates {
     static func long(_ date: Date) -> String {
         date.formatted(.dateTime.weekday(.wide).month(.wide).day().year())
+    }
+
+    /// A short date that stays on one line beside Scan page: "Sat, Dec 19, 2026".
+    static func compact(_ date: Date) -> String {
+        date.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day().year())
     }
 
     static func relative(_ date: Date, now: Date = Date()) -> String {
