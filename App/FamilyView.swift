@@ -187,7 +187,7 @@ struct FamilyView: View {
         }
     }
 
-    private func disclosure<Content: View>(_ title: String, systemImage: String, @ViewBuilder content: () -> Content) -> some View {
+    private func disclosure<Content: View>(_ title: String, systemImage: String, @ViewBuilder content: @escaping () -> Content) -> some View {
         DisclosureGroup {
             VStack(alignment: .leading, spacing: 8) {
                 content()
