@@ -14,5 +14,9 @@
 	<array>
 		<string>iCloud.com.grahamdeno.frommyfather</string>
 	</array>
+	<key>com.apple.security.application-groups</key>
+	<array>
+		<string>group.com.grahamdeno.frommyfather</string>
+	</array>
 </dict>
 </plist>

@@ -25,7 +25,8 @@ Everything not listed here uploads and deploys nothing. If you find a trigger th
  privacy guard, the NotebookCore tests and a simulator build. It uploads nothing and writes nothing to App Store Connect.
 - `.github/workflows/simulator-screenshots.yml` runs on every pull request and by hand (`workflow_dispatch`). It
  builds the iPhone app for the iOS Simulator, runs a UI test with fictional demo notes, and uploads PNG screenshots
- as workflow artifacts. It uploads nothing to TestFlight and writes nothing to App Store Connect.
+ of Today, the writing sheet, Notes, note detail, Family (including the bottom of the page), and Settings as
+ workflow artifacts. It uploads nothing to TestFlight and writes nothing to App Store Connect.
 - There is no `testflight` branch trigger, no `release` branch, no site and no listing workflow yet. A merge to
  `main` uploads and deploys nothing.
 - Any change to a workflow, branch or path trigger updates this list in the same PR.
@@ -86,4 +87,4 @@ Everything not listed here uploads and deploys nothing. If you find a trigger th
 - Level: L0 (docs/sonnet-log.md; rules in playbook sonnet-trust.md).
 - Always reviewed in full here, besides the playbook's list: `App/KeyStore.swift`, `App/NotebookStore.swift`,
   `App/FamilyFolder.swift`, `Packages/NotebookCore/Sources/**`, `scripts/privacy_guard.py`, `App/FromMyFather.entitlements`,
-  `App/Info.plist`, `App/PrivacyInfo.xcprivacy`.
+  `Widget/FromMyFatherWidget.entitlements`, `App/Info.plist`, `App/PrivacyInfo.xcprivacy`.

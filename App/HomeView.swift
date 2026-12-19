@@ -26,7 +26,18 @@ struct MainView: View {
         .onChange(of: place) { _, now in if now == .today { store.showToday() } }
         .onChange(of: phase) { _, now in if now == .active, place == .today { store.showToday() } }
         .onChange(of: store.appLocked) { _, locked in if !locked, place == .today { store.showToday() } }
-        .overlay(alignment: .bottom) { DeleteUndoBanner() }
+        .onChange(of: store.openFamilyFromSettings) { _, open in
+            if open {
+                place = .family
+                store.openFamilyFromSettings = false
+            }
+        }
+        .overlay(alignment: .bottom) {
+            VStack(spacing: 8) {
+                DiscardUndoBanner()
+                DeleteUndoBanner()
+            }
+        }
     }
 }
 
@@ -37,12 +48,19 @@ struct HomeView: View {
     @State private var writing = false
     @State private var answering: Note?
     @State private var openedNote: UUID?
+    @State private var settingsOpen = false
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
                     todayHeader
+                    if let year = store.annualCheckInYear {
+                        AnnualCheckInBanner(year: year, goToFamily: goToFamily)
+                    }
+                    if store.showLockOffer {
+                        LockOfferBanner()
+                    }
                     if let notice = store.notice {
                         VStack(alignment: .leading, spacing: 4) {
                             ProblemText(message: notice)
@@ -65,13 +83,15 @@ struct HomeView: View {
                     }
                     WrittenToday()
                 }
+                .readingColumn()
                 .pagePadding()
                 .padding(.top, 12)
                 .padding(.bottom, Theme.tabClearance)
             }
             .background(Theme.ground.ignoresSafeArea())
-            .toolbar(.hidden, for: .navigationBar)
             .navigationTitle(Copy.Tabs.today)
+            .navigationBarTitleDisplayMode(.inline)
+            .settingsToolbar(isPresented: $settingsOpen)
             .navigationDestination(item: $openedNote) { id in
                 NoteDetailView(noteID: id)
             }
@@ -80,6 +100,19 @@ struct HomeView: View {
         .sheet(item: $answering) { note in AnswerView(original: note) }
         .onAppear {
             if ScreenshotSeed.openWrite { writing = true }
+            if ScreenshotSeed.openSettings { settingsOpen = true }
+        }
+        .onChange(of: store.reopenDiscardedWrite) { _, reopen in
+            if reopen {
+                writing = true
+                store.consumeReopenDiscardedWrite()
+            }
+        }
+        .onChange(of: store.reopenDiscardedAnswerID) { _, id in
+            if let id, let note = store.visibleNotes.first(where: { $0.id == id }) {
+                answering = note
+                store.consumeReopenDiscardedAnswer()
+            }
         }
         .accessibilityIdentifier("today-screen")
     }
@@ -331,6 +364,75 @@ struct UnlockButton: View {
             if let message = store.unlockMessage {
                 ProblemText(message: message, font: Theme.label)
             }
+        }
+    }
+}
+
+/// Quiet once-a-year check-in after 1 January, when notes exist from the year that ended.
+struct AnnualCheckInBanner: View {
+    @Environment(NotebookStore.self) private var store
+    let year: Int
+    var goToFamily: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(Copy.Home.yearComplete(year))
+                .font(Theme.reading)
+                .foregroundStyle(Theme.ink)
+            ActionRow {
+                WordButton(title: Copy.Family.preview, prominent: true, action: goToFamily)
+                WordButton(title: Copy.Settings.saveBackup) {
+                    _ = BackupShare.present(notebook: store.notebookForExport)
+                }
+                WordButton(title: Copy.Home.yearCheckInDismiss) { store.dismissAnnualCheckIn() }
+            }
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Theme.paper, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+    }
+}
+
+/// Face ID offered once after the first saved note, never on Welcome.
+struct LockOfferBanner: View {
+    @Environment(NotebookStore.self) private var store
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(Copy.Home.lockOffer(store.unlockMethodName))
+                .font(Theme.reading)
+                .foregroundStyle(Theme.ink)
+            AppLockChoice(offer: true)
+            WordButton(title: Copy.Home.lockOfferNotNow) { store.dismissLockOffer() }
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Theme.paper, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+    }
+}
+
+/// Brief undo after discarding an unsaved draft.
+struct DiscardUndoBanner: View {
+    @Environment(NotebookStore.self) private var store
+
+    var body: some View {
+        if store.discardedDraft != nil {
+            HStack {
+                Text(Copy.Home.discarded)
+                    .font(Theme.action)
+                    .foregroundStyle(Theme.paper)
+                Spacer()
+                Button(Copy.Home.undoDiscard) { store.undoDiscard() }
+                    .font(Theme.action)
+                    .foregroundStyle(Theme.paper)
+                    .frame(minHeight: Theme.minTarget)
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
+            .background(Theme.ink, in: Capsule())
+            .padding(.horizontal, 20)
+            .padding(.bottom, 8)
+            .transition(.move(edge: .bottom).combined(with: .opacity))
         }
     }
 }

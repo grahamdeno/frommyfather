@@ -1,4 +1,4 @@
-# From My Father design system (version 4, 19 Dec 2026)
+# From My Father design system (version 5, 19 Dec 2026)
 
 Paper and ink. The app should feel like a notebook, not a dashboard.
 
@@ -26,7 +26,8 @@ the archival crimson, and the word Delete is always shown.
   sheet once a note runs long, reads at `.body` serif. Time-voice lines ("From you, a year ago today", answer dates)
   use New York italic. Place headings (Notes, Family) are `.largeTitle` serif in the page.
 - **Spacing:** 28 pt page padding; 20 pt at accessibility Dynamic Type sizes. 12 to 28 pt between groups. Screens
-  under the tab bar keep 96 pt of bottom scroll space so the last line clears the floating tab bar.
+  under the tab bar keep 96 pt of bottom scroll space so the last line clears the floating tab bar. On iPad and
+  Mac, pages sit in a centered column no wider than 680 pt.
 - **Fields:** the writing sheet sits on elevated paper. Other fields may keep a muted underline.
 - **Motion:** the day's returned note fades in over 0.6 s, once; with Reduce Motion on it simply appears. The title
   field on a long note eases in; Reduce Motion shows it at once. Buttons use a short press fade and a small scale,
@@ -44,6 +45,11 @@ Source: `App/Theme.swift`, `App/Assets.xcassets`.
 - **ActionRow:** word actions in a row that becomes a column at large text sizes.
 - **AudiencePicker:** For my children and Only me as a two-part switch. Only me uses the slate tint and a lock.
 - **Tabs:** a native tab bar: Today, Notes, Family, each with a simple symbol. VoiceOver reads the words.
+- **Settings:** a gear (`gearshape`) in each tab's navigation bar, VoiceOver reads Settings. The sheet holds
+  App lock as a native toggle, the name on the notes, and Backup and export.
+- **Year jump:** on Notes, when notes span two or more years, a quiet row of year words jumps to that year.
+- **Widget:** paper ground, ink text, New York for the returned note. When the app lock is on, the widget shows
+  a locked line and no note text. Private notes never appear as text.
 - **NoteText:** sized by shape; on Today a long note shows its opening and a Read on word.
 - **ProblemText:** a problem in ink, its first sentence semibold.
 - **PrivacyCover:** the paper ground over private text whenever the app is not active, and over private writing
@@ -53,7 +59,8 @@ Source: `App/Theme.swift`, `App/Assets.xcassets`.
 
 ## Rules
 
-- Actions are words. A symbol may sit beside a word; it is never the only label.
+- Actions are words. A symbol may sit beside a word; it is never the only label. The Settings gear is the one
+  toolbar exception, and VoiceOver still reads Settings.
 - One job per screen.
 - No streaks, mood scores, or guilt copy.
 - Never color alone: the words say it.

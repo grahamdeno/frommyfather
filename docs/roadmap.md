@@ -232,6 +232,37 @@ Keep in the family files.
 **Steps:** build (Opus, at Graham's request in the Product chat, 12 Dec 2026); independent review (Fable); merge and
 one test build on Graham's go of 11 Dec 2026 ("get it all to TestFlight").
 
+### 4. Epic: Phase 2 (approved 19 Dec 2026)
+
+**Goal:** settings that are easy to find, a quiet widget, iPad and Mac reading, a backup ZIP, and calmer first days.
+
+#### 4.1 Settings
+As a writer, I want App lock, the name on the notes, and backup in one Settings sheet so that I do not have to hunt inside Family.
+- Given Today, Notes, or Family, then a Settings gear sits in the top-right and opens Settings.
+- Settings holds App lock, the name on the notes, and Save Backup ZIP.
+- Family stays on the family copy, Legacy Contact, and reading or printing.
+
+#### 4.2 Widget
+- A WidgetKit extension (`com.grahamdeno.frommyfather.widget`) shows today's returned For my children note on the Home Screen (small and medium) and Lock Screen (rectangular).
+- When App lock is on, the widget shows a locked line and no note text. Private note text never appears.
+
+#### 4.3 iPad and Mac
+- The app runs on iPad and as Designed for iPad on Mac. Pages sit in a centered column no wider than 680 pt.
+
+#### 4.4 Backup and yearly check-in
+- Save Backup ZIP writes Read this first, every Notes YYYY file, and the booklet PDF into one dated ZIP, from Family and Settings.
+- In January, when notes exist from the year that ended, Today shows a dismissible check-in.
+
+#### 4.5 Notes archive
+- When notes span two or more years, Notes shows a year-jump bar.
+- Swiping a note offers Return more and Write back. Tapping still opens the note.
+
+#### 4.6 Discard undo and Day 1
+- Cancel still asks Discard this note? After Discard, Today offers Undo discard for a short time.
+- Welcome does not offer Face ID. After the first saved note, Face ID is offered once. Settings always holds the lock.
+
+**Out of scope:** App Intents, Watch, purchases.
+
 ## Small follow-ups
 
 - Logged (review 3 R3-4, review 4 R4-4): a cached iCloud listing races with Keep both and can refuse the new folder until restart (fails closed); repeat Keep both taps can leave empty folders. Not approved for 1.0.

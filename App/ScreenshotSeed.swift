@@ -16,6 +16,14 @@ enum ScreenshotSeed {
         ProcessInfo.processInfo.arguments.contains("-ScreenshotDetail")
     }
 
+    static var openSettings: Bool {
+        ProcessInfo.processInfo.arguments.contains("-ScreenshotSettings")
+    }
+
+    static var scrollFamily: Bool {
+        ProcessInfo.processInfo.arguments.contains("-ScreenshotFamilyScroll")
+    }
+
     static func apply(to notebook: inout Notebook, now: Date = Date(), calendar: Calendar = .current) {
         if notebook.notebookID == nil { notebook.notebookID = UUID() }
         if notebook.familyName == nil { notebook.familyName = "Alex" }

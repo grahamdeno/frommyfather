@@ -1,6 +1,6 @@
 # From My Father
 
-A private iPhone notebook you write to yourself, kept for the people who come after you.
+A private notebook you write to yourself, on iPhone, iPad, and Mac, kept for the people who come after you.
 
 Modeled on how Marcus Aurelius wrote the notebook we call *Meditations*: short notes to yourself, a few lines in the
 morning and a review at night, and your own past notes coming back to you. Notes marked **For them** are copied as

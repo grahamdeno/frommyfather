@@ -85,6 +85,9 @@ The full deck is `App/Copy.swift`. Key strings:
 | Discard | Discard this note? / Discard this answer? / Discard your changes? |
 | Return more, once | Notes marked Return more come back more often. |
 | App lock | From My Father is locked. / Unlock / Lock with Face ID / The lock is on. / Turn off the lock |
+| Settings | Settings / App lock / Your name on the notes / Backup and export / Save Backup ZIP |
+| Year check-in | [year] is complete. Read it as they will, or save a backup copy for your papers. |
+| Discard undo | Note discarded / Undo discard |
 | Legacy Contact | ...Access lasts three years once Apple approves it, so tell that person to save the folder somewhere of their own. |
 | Copy failed | The last copy failed [when]. Your notes are safe in the app. Tap Copy now to try again. |
 
@@ -101,6 +104,7 @@ The full deck is `App/Copy.swift`. Key strings:
 
 | Date | Decision | Why |
 |---|---|---|
+| 19 Dec 2026 | Phase 2: Settings gear for App lock, name, and backup; Home Screen and Lock Screen widget; iPad and Designed for iPad; backup ZIP and yearly check-in; Notes year jump and swipe actions; discard undo; Face ID offered after the first saved note, not on Welcome | Approved Phase 2 of 19 Dec 2026 |
 | 19 Dec 2026 | Approved mockups: native tab bar, clearer Today and writing sheet, Notes search and filters, Family status card and booklet PDF, handwritten-journal scan with on-device text reading, backdated creation dates, private unlock always asks for Face ID or the passcode | Approved mockups of 19 Dec 2026 |
 | 12 Dec 2026 | Story 3.9, an app lock, joins 1.0: a setting off for new people, offered on Welcome; one Face ID opens the app and private notes; relocks on leaving | Graham's request, 12 Dec 2026 |
 | 11 Dec 2026 | Epic 3 (design review fixes) joins the frozen 1.0. One note a day replaces one per visit, preferring a note from this date in an earlier year. Accent #336BCC / #4B80DD, set apart from the ink. Drafts kept on the phone, sealed when private. Family readme rewritten with the three-year Legacy Contact limit. The scroll icon and Edit stay | Outside design review of 11 Dec 2026 (docs/audit/design-review-1.md), approved by Graham |

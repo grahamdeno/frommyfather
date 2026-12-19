@@ -42,6 +42,11 @@ ALLOWED_ENTITLEMENTS = {
     "com.apple.developer.icloud-container-identifiers": ["iCloud.com.grahamdeno.frommyfather"],
     "com.apple.developer.icloud-services": ["CloudDocuments"],
     "com.apple.developer.ubiquity-container-identifiers": ["iCloud.com.grahamdeno.frommyfather"],
+    "com.apple.security.application-groups": ["group.com.grahamdeno.frommyfather"],
+}
+
+ALLOWED_WIDGET_ENTITLEMENTS = {
+    "com.apple.security.application-groups": ["group.com.grahamdeno.frommyfather"],
 }
 
 ALLOWED_USAGE_KEYS = {
@@ -55,13 +60,14 @@ def violations_in_source(text):
     return [(name, why) for name, pattern, why in SOURCE_RULES if pattern.search(text)]
 
 
-def violations_in_entitlements(data):
+def violations_in_entitlements(data, allowed=None):
+    allowed = ALLOWED_ENTITLEMENTS if allowed is None else allowed
     found = []
     for key, value in data.items():
-        if key not in ALLOWED_ENTITLEMENTS:
+        if key not in allowed:
             found.append(("entitlement", f"{key} is not allowed"))
-        elif value != ALLOWED_ENTITLEMENTS[key]:
-            found.append(("entitlement", f"{key} must be {ALLOWED_ENTITLEMENTS[key]}, found {value}"))
+        elif value != allowed[key]:
+            found.append(("entitlement", f"{key} must be {allowed[key]}, found {value}"))
     return found
 
 
@@ -126,6 +132,14 @@ def check_repo():
     info = ROOT / "App/Info.plist"
     for name, why in violations_in_plist(plistlib.loads(info.read_bytes())):
         problems.append((info, name, why))
+    widget_ent = ROOT / "Widget/FromMyFatherWidget.entitlements"
+    if widget_ent.exists():
+        for name, why in violations_in_entitlements(plistlib.loads(widget_ent.read_bytes()), ALLOWED_WIDGET_ENTITLEMENTS):
+            problems.append((widget_ent, name, why))
+    widget_info = ROOT / "Widget/Info.plist"
+    if widget_info.exists():
+        for name, why in violations_in_plist(plistlib.loads(widget_info.read_bytes())):
+            problems.append((widget_info, name, why))
     for pkg in swift_files():
         if pkg.name != "Package.swift":
             continue
@@ -172,6 +186,10 @@ def self_test():
         failures.append("CloudKit service not caught")
     if violations_in_entitlements(dict(ALLOWED_ENTITLEMENTS)):
         failures.append("false alarm on allowed entitlements")
+    if not violations_in_entitlements({"com.apple.developer.icloud-services": ["CloudDocuments"]}, ALLOWED_WIDGET_ENTITLEMENTS):
+        failures.append("widget iCloud entitlement not caught")
+    if violations_in_entitlements(dict(ALLOWED_WIDGET_ENTITLEMENTS), ALLOWED_WIDGET_ENTITLEMENTS):
+        failures.append("false alarm on allowed widget entitlements")
     if not violations_in_plist({"NSContactsUsageDescription": "x"}):
         failures.append("extra permission not caught")
     if violations_in_plist({"NSFaceIDUsageDescription": "x"}):

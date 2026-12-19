@@ -7,6 +7,8 @@ struct NotesListView: View {
     @State private var query = ""
     @State private var filter: Filter = .all
     @State private var detailID: UUID?
+    @State private var answering: Note?
+    @State private var settingsOpen = false
 
     enum Filter: String, CaseIterable, Identifiable {
         case all, kept, answered, privateOnly
@@ -63,29 +65,60 @@ struct NotesListView: View {
         }
     }
 
+    private var years: [Int] {
+        NoteYears.years(in: filtered)
+    }
+
     var body: some View {
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: 0) {
-                PlaceHeading(text: Copy.Notes.title).padding(.bottom, 12)
+        ScrollViewReader { proxy in
+            List {
+                PlaceHeading(text: Copy.Notes.title)
+                    .padding(.bottom, 12)
+                    .listRowInsets(EdgeInsets())
+                    .listRowSeparator(.hidden)
+                    .listRowBackground(Theme.ground)
                 filterPills
                     .padding(.bottom, 8)
+                    .listRowInsets(EdgeInsets())
+                    .listRowSeparator(.hidden)
+                    .listRowBackground(Theme.ground)
+                if years.count >= 2 {
+                    yearJumpBar(proxy: proxy)
+                        .padding(.bottom, 8)
+                        .listRowInsets(EdgeInsets())
+                        .listRowSeparator(.hidden)
+                        .listRowBackground(Theme.ground)
+                }
                 if store.notebook.notes.contains(where: { $0.audience == .private }) {
-                    if store.privateUnlocked {
-                        WordButton(title: Copy.Notes.lock) { store.lockPrivate() }
-                    } else {
-                        UnlockButton()
+                    Group {
+                        if store.privateUnlocked {
+                            WordButton(title: Copy.Notes.lock) { store.lockPrivate() }
+                        } else {
+                            UnlockButton()
+                        }
                     }
+                    .listRowInsets(EdgeInsets())
+                    .listRowSeparator(.hidden)
+                    .listRowBackground(Theme.ground)
                 }
                 if filtered.isEmpty {
                     Text(Copy.Notes.empty).font(Theme.reading).foregroundStyle(Theme.muted).padding(.top, 12)
+                        .listRowInsets(EdgeInsets())
+                        .listRowSeparator(.hidden)
+                        .listRowBackground(Theme.ground)
                 }
                 ForEach(months) { group in
                     if group.startsYear {
-                        Text(String(Calendar.current.component(.year, from: group.start)))
+                        let year = Calendar.current.component(.year, from: group.start)
+                        Text(String(year))
                             .font(Theme.sectionHeading)
                             .foregroundStyle(Theme.ink)
                             .accessibilityAddTraits(.isHeader)
                             .padding(.top, 28)
+                            .id(year)
+                            .listRowInsets(EdgeInsets())
+                            .listRowSeparator(.hidden)
+                            .listRowBackground(Theme.ground)
                     }
                     Text(group.start.formatted(.dateTime.month(.wide)))
                         .font(Theme.label.weight(.semibold))
@@ -93,30 +126,46 @@ struct NotesListView: View {
                         .accessibilityLabel(Dates.monthYear(group.start))
                         .accessibilityAddTraits(.isHeader)
                         .padding(.top, 16)
+                        .listRowInsets(EdgeInsets())
+                        .listRowSeparator(.hidden)
+                        .listRowBackground(Theme.ground)
                     ForEach(group.notes) { note in
                         NavigationLink {
                             NoteDetailView(noteID: note.id)
                         } label: {
-                            HStack(alignment: .top) {
-                                NoteRow(note: note)
-                                Image(systemName: "chevron.right")
-                                    .font(.footnote.weight(.semibold))
-                                    .foregroundStyle(Theme.muted)
-                                    .padding(.top, 22)
-                                    .accessibilityHidden(true)
-                            }
+                            NoteRow(note: note)
                         }
                         .buttonStyle(InkButtonStyle())
-                        Rule()
+                        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                            Button(Copy.Home.writeBack) { answering = note }
+                            Button(note.isKept ? Copy.Home.returning : Copy.Home.returnMore) {
+                                store.toggleKeep(note.id)
+                            }
+                        }
+                        .contextMenu {
+                            Button(Copy.Home.writeBack) { answering = note }
+                            Button(note.isKept ? Copy.Home.returning : Copy.Home.returnMore) {
+                                store.toggleKeep(note.id)
+                            }
+                        }
+                        .accessibilityAction(named: Copy.Home.writeBack) { answering = note }
+                        .accessibilityAction(named: Copy.Home.returnMore) { store.toggleKeep(note.id) }
+                        .listRowInsets(EdgeInsets())
+                        .listRowSeparator(.hidden)
+                        .listRowBackground(Theme.ground)
                     }
                 }
             }
+            .listStyle(.plain)
+            .scrollContentBackground(.hidden)
+            .readingColumn()
             .pagePadding()
             .padding(.bottom, Theme.tabClearance)
         }
         .background(Theme.ground.ignoresSafeArea())
         .navigationTitle(Copy.Notes.title)
         .navigationBarTitleDisplayMode(.inline)
+        .settingsToolbar(isPresented: $settingsOpen)
         .searchable(text: $query, prompt: Copy.Notes.search)
         .accessibilityIdentifier("notes-screen")
         .navigationDestination(isPresented: Binding(
@@ -130,6 +179,30 @@ struct NotesListView: View {
                 detailID = store.originalsNewestFirst.first?.id
             }
         }
+        .sheet(item: $answering) { note in AnswerView(original: note) }
+    }
+
+    private func yearJumpBar(proxy: ScrollViewProxy) -> some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(years, id: \.self) { year in
+                    Button {
+                        withAnimation { proxy.scrollTo(year, anchor: .top) }
+                    } label: {
+                        Text(String(year))
+                            .font(Theme.label.weight(.semibold))
+                            .foregroundStyle(Theme.ink)
+                            .padding(.horizontal, 14)
+                            .frame(minHeight: Theme.minTarget)
+                            .background(Theme.slate, in: Capsule())
+                    }
+                    .buttonStyle(InkButtonStyle())
+                    .accessibilityLabel("\(Copy.Notes.jumpToYear) \(year)")
+                }
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(Copy.Notes.jumpToYear)
     }
 
     private var filterPills: some View {
@@ -248,6 +321,7 @@ struct NoteDetailView: View {
                         ProblemText(message: error, font: Theme.label)
                     }
                 }
+                .readingColumn()
                 .pagePadding()
                 .padding(.top, 12)
                 .padding(.bottom, Theme.tabClearance)

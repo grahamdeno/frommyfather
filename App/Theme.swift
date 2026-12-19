@@ -32,6 +32,8 @@ enum Theme {
     static let cardRadius: CGFloat = 16
     /// Extra scroll space so the last line clears the floating iOS 26 tab bar.
     static let tabClearance: CGFloat = 96
+    /// Comfortable reading and writing measure on iPad and Mac.
+    static let readingMeasure: CGFloat = 680
 
     static func horizontalPad(for size: DynamicTypeSize) -> CGFloat {
         size.isAccessibilitySize ? padAccessible : pad
@@ -46,8 +48,18 @@ struct PagePadding: ViewModifier {
     }
 }
 
+/// Centers a page on wide screens so long-form writing stays a comfortable line length.
+struct ReadingColumn: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .frame(maxWidth: Theme.readingMeasure, alignment: .leading)
+            .frame(maxWidth: .infinity)
+    }
+}
+
 extension View {
     func pagePadding() -> some View { modifier(PagePadding()) }
+    func readingColumn() -> some View { modifier(ReadingColumn()) }
 }
 
 /// Gentle press: opacity and a small scale. Reduce Motion keeps the opacity change and drops the scale.

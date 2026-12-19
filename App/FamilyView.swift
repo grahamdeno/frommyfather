@@ -5,11 +5,11 @@ import SwiftUI
 /// How the notes reach the family, and whether that is set up.
 struct FamilyView: View {
     @Environment(NotebookStore.self) private var store
-    @State private var name = ""
     @State private var copying = false
     @State private var previewURL: URL?
     @State private var previewURLs: [URL] = []
     @State private var bookURL: URL?
+    @State private var settingsOpen = false
     @Environment(\.scenePhase) private var phase
 
     private var status: String {
@@ -67,32 +67,20 @@ struct FamilyView: View {
                     Text(Copy.Family.privateBody)
                     Text(Copy.Family.printBody)
                 }
-                disclosure(Copy.Family.lockAndName, systemImage: "person.crop.circle") {
-                    AppLockChoice(offer: false)
-                    UnderlinedField(placeholder: Copy.Welcome.namePlaceholder, text: $name, accessibilityLabel: Copy.Family.nameLabel)
-                        .onSubmit { saveName() }
-                }
                 if store.legacyContactAdded { legacyCard }
             }
+            .readingColumn()
             .pagePadding()
             .padding(.bottom, Theme.tabClearance)
         }
         .background(Theme.ground.ignoresSafeArea())
         .navigationTitle(Copy.Family.title)
-        .toolbar(.hidden, for: .navigationBar)
+        .navigationBarTitleDisplayMode(.inline)
+        .settingsToolbar(isPresented: $settingsOpen)
         .quickLookPreview($previewURL, in: previewURLs)
-        .onAppear {
-            name = store.notebook.familyName ?? ""
-            removePreviewFiles()
-        }
-        .task(id: name) {
-            try? await Task.sleep(for: .seconds(1))
-            guard !Task.isCancelled else { return }
-            saveName()
-        }
+        .onAppear { removePreviewFiles() }
         .onChange(of: phase) { _, now in
             guard now != .active else { return }
-            saveName()
             if store.appLockEnabled, previewURL != nil {
                 previewURL = nil
                 removePreviewFiles()
@@ -104,7 +92,6 @@ struct FamilyView: View {
                 removePreviewFiles()
             }
         }
-        .onDisappear { saveName() }
         .onChange(of: previewURL) { _, url in
             if url == nil { removePreviewFiles() }
         }
@@ -140,6 +127,7 @@ struct FamilyView: View {
                     .accessibilityHint(Copy.Family.previewHint)
                 FilledButton(title: Copy.Family.printBook, systemImage: "printer", action: makeBook)
                     .accessibilityHint(Copy.Family.printBookHint)
+                BackupButton()
             }
         }
     }
@@ -205,12 +193,6 @@ struct FamilyView: View {
         .background(Theme.paper, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 
-    private func saveName() {
-        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty, trimmed != (store.notebook.familyName ?? "") else { return }
-        store.setFamilyName(trimmed)
-    }
-
     private func openPreview() {
         removePreviewFiles()
         let files = FamilyExport.files(for: store.notebookForExport)
@@ -245,7 +227,7 @@ struct FamilyView: View {
     }
 }
 
-/// The app lock setting, as plain words. On Welcome it is offered once; on Family it explains itself.
+/// The app lock offer, as plain words. Shown once after the first saved note. Settings uses a toggle.
 struct AppLockChoice: View {
     @Environment(NotebookStore.self) private var store
     let offer: Bool

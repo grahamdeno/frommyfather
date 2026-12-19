@@ -42,6 +42,16 @@ enum Copy {
         static let earlierAnniversary = "Earlier year"
         static let laterAnniversary = "Later year"
         static let openReturned = "Opens this note so you can read it and any answers."
+        static func yearComplete(_ year: Int) -> String {
+            "\(year) is complete. Read it as they will, or save a backup copy for your papers."
+        }
+        static let yearCheckInDismiss = "Not now"
+        static let discarded = "Note discarded"
+        static let undoDiscard = "Undo discard"
+        static func lockOffer(_ method: String) -> String {
+            "You can lock From My Father so it opens only with \(method)."
+        }
+        static let lockOfferNotNow = "Not now"
     }
 
     enum Write {
@@ -103,6 +113,7 @@ enum Copy {
         static let deleted = "Note deleted"
         static let undo = "Undo"
         static let unlockPrivateNotes = "Unlock private notes"
+        static let jumpToYear = "Jump to a year"
     }
 
     enum Tabs {
@@ -138,6 +149,23 @@ enum Copy {
         static func welcomeOffer(_ method: String) -> String { "You can lock the app so it opens only with \(method)." }
     }
 
+    enum Settings {
+        static let title = "Settings"
+        static let open = "Settings"
+        static let lockHeading = "App lock"
+        static let nameHeading = "Your name on the notes"
+        static let backupHeading = "Backup and export"
+        static let backupBody = "Save a ZIP of the family files and the booklet, so a copy can live on a drive beyond Apple's three-year Legacy Contact window."
+        static let saveBackup = "Save Backup ZIP"
+        static let backupFailed = "The backup could not be made. Your notes are still in the app. Try again."
+        static let done = "Done"
+    }
+
+    enum Widget {
+        static let displayName = "From My Father"
+        static let description = "Today's returned note, or a quiet lock when the app lock is on."
+    }
+
     enum Private {
         static let reason = "Unlock your private notes."
         static let cancel = "Not now"
@@ -152,6 +180,8 @@ enum Copy {
         static let previewHint = "Opens the Read this first file and this year's notes, exactly as your family will find them."
         static let printBook = "Print or Save Book PDF"
         static let printBookHint = "Makes a booklet of notes marked For my children, with the Read this first preface, then opens print or share."
+        static let saveBackup = "Save Backup ZIP"
+        static let saveBackupHint = "Saves the Read this first file, every yearly notes file, and the booklet as one ZIP."
         static let statusCard = "Family folder status"
         static func synced(_ count: Int) -> String {
             count == 1 ? "1 note for your children" : "\(count) notes for your children"

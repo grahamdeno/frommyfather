@@ -35,6 +35,18 @@ final class NotebookStore {
     /// A note waiting out the undo window. Hidden from lists and the family copy until the window ends.
     private(set) var pendingDeleteIDs: Set<UUID> = []
     private(set) var pendingDeleteMessage: String?
+    /// An unsaved draft discarded from Cancel. Held in memory so Undo discard can restore it.
+    private(set) var discardedDraft: DiscardedDraft?
+    /// The year named on the once-a-year check-in, or nil when the banner is hidden.
+    private(set) var annualCheckInYear: Int?
+    /// Offered once after the first saved note, never on Welcome.
+    private(set) var showLockOffer = false
+    /// Settings asks Family to open the preview after the sheet closes.
+    var openFamilyFromSettings = false
+    /// After Undo discard, Today reopens the writing sheet.
+    private(set) var reopenDiscardedWrite = false
+    /// After Undo discard of an answer, Today reopens that answer sheet.
+    private(set) var reopenDiscardedAnswerID: UUID?
 
     private let fileURL: URL
     private let defaults: UserDefaults
@@ -47,6 +59,7 @@ final class NotebookStore {
     @ObservationIgnored private var iCloudNames: Set<String>?
     @ObservationIgnored private var draftTasks: [String: Task<Void, Never>] = [:]
     @ObservationIgnored private var pendingDeleteTask: Task<Void, Never>?
+    @ObservationIgnored private var discardedDraftTask: Task<Void, Never>?
     @ObservationIgnored private var savedBannerTask: Task<Void, Never>?
     /// Screenshot demo notes stay in memory and are never written over a real notebook.
     @ObservationIgnored private var screenshotDemo = false
@@ -55,6 +68,8 @@ final class NotebookStore {
     static let keepExplainedKey = "keepExplained"
     static let legacyContactKey = "legacyContactAdded"
     static let appLockKey = "appLockEnabled"
+    static let annualCheckInDismissedKey = "annualCheckInDismissedYear"
+    static let lockOfferShownKey = "lockOfferShown"
 
     enum KeyProblem: Error {
         case waitingForKeychain
@@ -77,6 +92,7 @@ final class NotebookStore {
         legacyContactAdded = defaults.bool(forKey: Self.legacyContactKey)
         appLockEnabled = defaults.bool(forKey: Self.appLockKey)
         appLocked = appLockEnabled
+        refreshAnnualCheckIn()
     }
 
     private var draftsURL: URL { fileURL.deletingLastPathComponent().appendingPathComponent("drafts.json") }
@@ -200,7 +216,10 @@ final class NotebookStore {
             notebook.notes.append(stored)
             return stored.id
         }
-        if ok { markSaved() }
+        if ok {
+            markSaved()
+            offerLockAfterFirstNote()
+        }
         return ok
     }
 
@@ -512,6 +531,9 @@ final class NotebookStore {
         keepTip = false
         savedBanner = false
         if appLockEnabled { appLocked = true }
+        discardedDraft = nil
+        discardedDraftTask?.cancel()
+        WidgetBridge.publish(from: self)
     }
 
     /// Asks for Face ID once each time the app lock comes up (at launch and after each return). If the person
@@ -530,6 +552,7 @@ final class NotebookStore {
             appLockEnabled = false
             appLocked = false
             defaults.set(false, forKey: Self.appLockKey)
+            WidgetBridge.publish(from: self)
             return
         }
         let context = LAContext()
@@ -543,6 +566,9 @@ final class NotebookStore {
         guard confirmed else { return }
         appLockEnabled = true
         defaults.set(true, forKey: Self.appLockKey)
+        showLockOffer = false
+        defaults.set(true, forKey: Self.lockOfferShownKey)
+        WidgetBridge.publish(from: self)
     }
 
     /// What the phone uses to unlock: Face ID, Touch ID, Optic ID or the passcode.
@@ -565,16 +591,22 @@ final class NotebookStore {
         guard loadError == nil, hasStarted, !appLocked else { return }
         if let chosen = Returns.today(from: visibleNotes, now: now) {
             returnedID = chosen.id
+            refreshAnnualCheckIn()
+            WidgetBridge.publish(from: self)
             return
         }
         guard let pick = Returns.pick(from: visibleNotes, now: now, privateUnlocked: privateUnlocked),
               let index = notebook.notes.firstIndex(where: { $0.id == pick.id }) else {
             returnedID = nil
+            refreshAnnualCheckIn()
+            WidgetBridge.publish(from: self)
             return
         }
         notebook.notes[index].lastReturnedAt = Note.wholeSecond(now)
         returnedID = pick.id
         persist()
+        refreshAnnualCheckIn()
+        WidgetBridge.publish(from: self)
     }
 
     /// Same-day notes from earlier years, for paging on Today.
@@ -748,5 +780,110 @@ final class NotebookStore {
             return
         }
         await exportNow()
+    }
+
+    // MARK: Discard undo, annual check-in, first-note lock offer
+
+    /// Holds a discarded unsaved draft in memory. Private text is sealed when a key exists; otherwise it stays
+    /// in memory only, never written to disk in the clear.
+    func holdDiscardedDraft(
+        key: String,
+        audience: Audience,
+        text: String,
+        title: String,
+        createdAt: Date?,
+        mustSeal: Bool
+    ) {
+        discardedDraftTask?.cancel()
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else {
+            discardedDraft = nil
+            return
+        }
+        if audience == .forThem && !mustSeal {
+            discardedDraft = DiscardedDraft(
+                key: key,
+                audience: .forThem,
+                text: text,
+                title: Note.cleanTitle(title),
+                createdAt: createdAt
+            )
+        } else if let sealer = sealerForReading(),
+                  let sealed = try? sealer.seal(Self.openedForm(title: title, parts: [NotePart(text: text)])) {
+            discardedDraft = DiscardedDraft(key: key, audience: audience, sealed: sealed, createdAt: createdAt)
+        } else {
+            discardedDraft = DiscardedDraft(
+                key: key,
+                audience: audience,
+                text: text,
+                title: Note.cleanTitle(title),
+                createdAt: createdAt
+            )
+        }
+        discardedDraftTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(8))
+            guard !Task.isCancelled else { return }
+            self?.discardedDraft = nil
+        }
+    }
+
+    func undoDiscard() {
+        discardedDraftTask?.cancel()
+        discardedDraftTask = nil
+        guard let held = discardedDraft else { return }
+        discardedDraft = nil
+        if let sealed = held.sealed {
+            var drafts = readDrafts()
+            drafts[held.key] = Draft(audience: held.audience, sealed: sealed)
+            writeDrafts(drafts)
+        } else if let text = held.text {
+            storeDraft(held.key, audience: held.audience, text: text, title: held.title ?? "", mustSeal: held.isPrivate)
+        }
+        if held.key == "new" {
+            reopenDiscardedWrite = true
+        } else if held.key.hasPrefix("answer.") {
+            let idText = String(held.key.dropFirst("answer.".count))
+            reopenDiscardedAnswerID = UUID(uuidString: idText)
+        } else if held.key.hasPrefix("edit.") {
+            reopenDiscardedWrite = false
+        }
+    }
+
+    func consumeReopenDiscardedWrite() {
+        reopenDiscardedWrite = false
+    }
+
+    func consumeReopenDiscardedAnswer() {
+        reopenDiscardedAnswerID = nil
+    }
+
+    func refreshAnnualCheckIn(now: Date = Date()) {
+        let dismissed = defaults.object(forKey: Self.annualCheckInDismissedKey) as? Int
+        annualCheckInYear = AnnualCheckIn.yearToReview(
+            now: now,
+            notes: visibleNotes,
+            dismissedYear: dismissed
+        )
+    }
+
+    func dismissAnnualCheckIn() {
+        if let year = annualCheckInYear {
+            defaults.set(year, forKey: Self.annualCheckInDismissedKey)
+        }
+        annualCheckInYear = nil
+    }
+
+    func offerLockAfterFirstNote() {
+        guard !screenshotDemo else { return }
+        guard !appLockEnabled else { return }
+        guard !defaults.bool(forKey: Self.lockOfferShownKey) else { return }
+        let originals = notebook.notes.filter { !$0.isAnswer }
+        guard originals.count == 1 else { return }
+        showLockOffer = true
+    }
+
+    func dismissLockOffer() {
+        showLockOffer = false
+        defaults.set(true, forKey: Self.lockOfferShownKey)
     }
 }
