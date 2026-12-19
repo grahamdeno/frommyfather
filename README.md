@@ -7,7 +7,7 @@ morning and a review at night, and your own past notes coming back to you. Notes
 plain text to an iCloud Drive folder that a family member can open years from now without the app. Notes marked
 **Private** are sealed with a key in your iCloud Keychain and never leave the app.
 
-No account, no server, no analytics, no AI.
+No account, no server, no analytics, no cloud AI. Handwritten pages are read on the phone.
 
 ## Build
 

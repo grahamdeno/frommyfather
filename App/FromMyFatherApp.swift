@@ -92,7 +92,7 @@ struct PrivacyCover: ViewModifier {
                                     WordButton(title: Copy.Write.closeLocked, action: close)
                                 }
                             }
-                            .padding(Theme.pad)
+                            .pagePadding()
                             .padding(.top, 40)
                         }
                     }

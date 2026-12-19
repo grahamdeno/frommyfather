@@ -535,4 +535,72 @@ final class NotebookCoreTests: XCTestCase {
         XCTAssertEqual(Ago.phrase(from: date(2025, 1, 11), to: now, calendar: calendar), "a year ago")
         XCTAssertEqual(Ago.phrase(from: date(2026, 9, 11), to: now, calendar: calendar), "three months ago")
     }
+
+    // MARK: Approved UI upgrades (19 Dec 2026)
+
+    func testKeptHeadStaysFourteenDaysInAShortNotebook() {
+        let now = date(2026, 12, 19)
+        let notes = [note("recent", date(2026, 11, 1))]
+        XCTAssertEqual(Returns.keptHead(for: notes, now: now), Returns.keptHead)
+    }
+
+    func testKeptHeadGrowsWithAMultiYearNotebookAndCaps() {
+        let now = date(2026, 12, 19)
+        let twoYears = [note("old", date(2024, 12, 19))]
+        let head = Returns.keptHead(for: twoYears, now: now)
+        XCTAssertGreaterThan(head, Returns.keptHead)
+        XCTAssertLessThanOrEqual(head, Returns.keptHeadCap)
+        let decade = [note("older", date(2016, 1, 1))]
+        XCTAssertEqual(Returns.keptHead(for: decade, now: now), Returns.keptHeadCap)
+    }
+
+    func testAnniversariesListsEverySameDayNoteNewestFirst() {
+        let now = date(2026, 12, 19)
+        let yearAgo = note("a year ago", date(2025, 12, 19, 8))
+        let twoYears = note("two years", date(2024, 12, 19, 9))
+        let otherDay = note("other", date(2025, 12, 18))
+        let locked = note("", date(2025, 12, 19), audience: .private)
+        let listed = Returns.anniversaries(from: [twoYears, otherDay, yearAgo, locked], now: now, privateUnlocked: false, calendar: calendar)
+        XCTAssertEqual(listed.map(\.id), [yearAgo.id, twoYears.id])
+        let unlocked = Returns.anniversaries(from: [twoYears, yearAgo, locked], now: now, privateUnlocked: true, calendar: calendar)
+        XCTAssertEqual(unlocked.count, 3)
+    }
+
+    func testBackdatedNoteExportsToItsOwnYearFile() {
+        let written = date(2021, 3, 14, 10)
+        let files = FamilyExport.files(for: Notebook(notes: [note("from the journal", written)]), fallbackTimeZone: calendar.timeZone)
+        XCTAssertNotNil(files["Notes 2021.txt"])
+        XCTAssertNil(files["Notes 2026.txt"])
+        XCTAssertTrue(files["Notes 2021.txt"]!.contains("from the journal"))
+        XCTAssertTrue(Returns.isAnniversary(note("from the journal", written), now: date(2026, 3, 14), calendar: calendar))
+    }
+
+    func testCreationDateNeverGoesPastNow() {
+        let now = date(2026, 12, 19, 16)
+        XCTAssertEqual(Note.clampedCreationDate(date(2027, 1, 1), now: now), Note.wholeSecond(now))
+        let filed = Note.creationDate(on: date(2021, 3, 14), now: now, calendar: calendar)
+        XCTAssertEqual(calendar.component(.year, from: filed), 2021)
+        XCTAssertEqual(calendar.component(.month, from: filed), 3)
+        XCTAssertEqual(calendar.component(.day, from: filed), 14)
+        XCTAssertLessThanOrEqual(filed, now)
+    }
+
+    func testBookletNeverIncludesPrivateNotes() throws {
+        let sealed = try Sealer(keyData: Sealer.newKeyData()).seal([NotePart(text: "PRIVATE-MARKER")])
+        var leaky = note("PRIVATE-MARKER", date(2026, 5, 1), audience: .private)
+        leaky.sealed = sealed
+        var original = note("for the family", date(2025, 5, 2))
+        original.title = "On staying"
+        var answer = note("Better at it now.", date(2026, 9, 1))
+        answer.replyTo = original.id
+        let booklet = Booklet.document(for: Notebook(notes: [leaky, original, answer], familyName: "Graham"), fallbackTimeZone: calendar.timeZone)
+        let dumped = booklet.preface + booklet.years.flatMap { year in
+            [year.heading] + year.entries.flatMap { [$0.body, $0.title ?? ""] + $0.answers.map(\.text) }
+        }.joined()
+        XCTAssertFalse(dumped.contains("PRIVATE-MARKER"))
+        XCTAssertTrue(booklet.preface.contains("These are notes written by Graham"))
+        XCTAssertEqual(booklet.years.map(\.year), [2025])
+        XCTAssertEqual(booklet.years.first?.entries.first?.title, "On staying")
+        XCTAssertEqual(booklet.years.first?.entries.first?.answers.first?.text, "Better at it now.")
+    }
 }

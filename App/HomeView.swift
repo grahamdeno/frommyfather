@@ -1,88 +1,48 @@
 import NotebookCore
 import SwiftUI
 
-/// The three places in the app, switched by plain words at the bottom. All three stay alive, so each keeps its
-/// scroll position and open note; tapping the current word again goes back to its top.
+/// The three places in the app: a native tab bar with Today, Notes and Family.
 struct MainView: View {
     enum Place: Hashable, CaseIterable { case today, notes, family }
     @Environment(NotebookStore.self) private var store
     @Environment(\.scenePhase) private var phase
     @State private var place: Place = .today
-    @State private var resets: [Place: Int] = [:]
 
     var body: some View {
-        VStack(spacing: 0) {
-            ZStack {
-                ForEach(Place.allCases, id: \.self) { target in
-                    placeView(target)
-                        .id(resets[target, default: 0])
-                        .opacity(place == target ? 1 : 0)
-                        .allowsHitTesting(place == target)
-                        .accessibilityHidden(place != target)
-                }
+        TabView(selection: $place) {
+            Tab(Copy.Tabs.today, systemImage: "sun.horizon", value: Place.today) {
+                HomeView(goToFamily: { place = .family })
             }
-            .frame(maxHeight: .infinity)
-            Rule()
-            HStack {
-                tab(Copy.Tabs.today, .today)
-                Spacer()
-                tab(Copy.Tabs.notes, .notes)
-                Spacer()
-                tab(Copy.Tabs.family, .family)
+            Tab(Copy.Tabs.notes, systemImage: "book", value: Place.notes) {
+                NavigationStack { NotesListView() }
             }
-            .padding(.horizontal, 36)
-            .padding(.top, 4)
-            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-            .accessibilityElement(children: .contain)
-            .accessibilityAddTraits(.isTabBar)
+            Tab(Copy.Tabs.family, systemImage: "person.2", value: Place.family) {
+                NavigationStack { FamilyView() }
+            }
         }
+        .sensoryFeedback(.selection, trigger: place)
         .background(Theme.ground.ignoresSafeArea())
         .onAppear { if place == .today { store.showToday() } }
         .onChange(of: place) { _, now in if now == .today { store.showToday() } }
         .onChange(of: phase) { _, now in if now == .active, place == .today { store.showToday() } }
         .onChange(of: store.appLocked) { _, locked in if !locked, place == .today { store.showToday() } }
-    }
-
-    @ViewBuilder private func placeView(_ target: Place) -> some View {
-        switch target {
-        case .today: HomeView(goToFamily: { place = .family })
-        case .notes: NavigationStack { NotesListView() }
-        case .family: NavigationStack { FamilyView() }
-        }
-    }
-
-    private func tab(_ title: String, _ target: Place) -> some View {
-        Button {
-            if place == target {
-                resets[target, default: 0] += 1
-            } else {
-                place = target
-            }
-        } label: {
-            Text(title)
-                .font(.system(.subheadline).weight(place == target ? .semibold : .medium))
-                .foregroundStyle(place == target ? Theme.ink : Theme.muted)
-                .underline(place == target, color: Theme.accent)
-                .frame(minWidth: Theme.minTarget, minHeight: Theme.minTarget)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityShowsLargeContentViewer()
-        .accessibilityAddTraits(place == target ? [.isSelected] : [])
+        .overlay(alignment: .bottom) { DeleteUndoBanner() }
     }
 }
 
-/// Today: the note that came back, a blank line to write on, and what was written today.
+/// Today: the note that came back, a place to write, and what was written today.
 struct HomeView: View {
     @Environment(NotebookStore.self) private var store
     var goToFamily: () -> Void
     @State private var writing = false
     @State private var answering: Note?
+    @State private var openedNote: UUID?
 
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 28) {
+                VStack(alignment: .leading, spacing: 20) {
+                    todayHeader
                     if let notice = store.notice {
                         VStack(alignment: .leading, spacing: 4) {
                             ProblemText(message: notice)
@@ -95,38 +55,92 @@ struct HomeView: View {
                                 .multilineTextAlignment(.leading)
                                 .frame(maxWidth: .infinity, minHeight: Theme.minTarget, alignment: .leading)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(InkButtonStyle())
                     }
-                    ReturnedNote(answer: { answering = $0 })
-                    Rule()
-                    Button { writing = true } label: {
-                        VStack(alignment: .leading, spacing: 10) {
-                            Text(Copy.Home.writePlaceholder)
-                                .font(Theme.placeholder)
-                                .foregroundStyle(Theme.muted)
-                            if store.originalsNewestFirst.count < 5 {
-                                Text(Copy.Home.writeHint)
-                                    .font(Theme.label)
-                                    .foregroundStyle(Theme.muted)
-                            }
-                        }
-                        .frame(maxWidth: .infinity, minHeight: 96, alignment: .topLeading)
-                        .contentShape(Rectangle())
+                    if store.originalsNewestFirst.isEmpty {
+                        dayOne
+                    } else {
+                        ReturnedNote(answer: { answering = $0 }, open: { openedNote = $0.id })
+                        writeBlock
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(Copy.Home.writePlaceholder)
                     WrittenToday()
                 }
-                .padding(.horizontal, 28)
-                .padding(.top, 40)
-                .padding(.bottom, 24)
+                .pagePadding()
+                .padding(.top, 12)
+                .padding(.bottom, Theme.tabClearance)
             }
             .background(Theme.ground.ignoresSafeArea())
             .toolbar(.hidden, for: .navigationBar)
             .navigationTitle(Copy.Tabs.today)
+            .navigationDestination(item: $openedNote) { id in
+                NoteDetailView(noteID: id)
+            }
         }
         .sheet(isPresented: $writing) { WriteView(editing: nil) }
         .sheet(item: $answering) { note in AnswerView(original: note) }
+        .onAppear {
+            if ScreenshotSeed.openWrite { writing = true }
+        }
+        .accessibilityIdentifier("today-screen")
+    }
+
+    private var todayHeader: some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text(Dates.todayLine())
+                .font(Theme.label)
+                .foregroundStyle(Theme.muted)
+                .accessibilityAddTraits(.isHeader)
+            Spacer()
+            if store.savedBanner {
+                Text(Copy.Home.saved)
+                    .font(Theme.label.weight(.semibold))
+                    .foregroundStyle(Theme.accent)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
+                    .background(Theme.slate, in: Capsule())
+                    .accessibilityAddTraits(.isStaticText)
+                    .transition(.opacity)
+            }
+        }
+    }
+
+    private var dayOne: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            FilledButton(title: Copy.Home.writeNew, systemImage: "pencil") { writing = true }
+                .accessibilityIdentifier("write-new-note")
+            Text(Copy.Home.emptyReturn)
+                .font(Theme.reading)
+                .foregroundStyle(Theme.muted)
+        }
+    }
+
+    private var writeBlock: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            FilledButton(title: Copy.Home.writeNew, systemImage: "pencil") { writing = true }
+                .accessibilityIdentifier("write-new-note")
+            if store.hasUnfinishedNewDraft {
+                Button { writing = true } label: {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(Copy.Home.continueDraft)
+                                .font(Theme.action)
+                                .foregroundStyle(Theme.ink)
+                            Text(Copy.Home.continueDraftHint)
+                                .font(Theme.label)
+                                .foregroundStyle(Theme.muted)
+                        }
+                        Spacer()
+                        Image(systemName: "chevron.right")
+                            .foregroundStyle(Theme.muted)
+                            .accessibilityHidden(true)
+                    }
+                    .padding(14)
+                    .frame(maxWidth: .infinity, minHeight: Theme.minTarget, alignment: .leading)
+                    .background(Theme.slate, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                }
+                .buttonStyle(InkButtonStyle())
+            }
+        }
     }
 }
 
@@ -146,9 +160,16 @@ struct WrittenToday: View {
                     NavigationLink {
                         NoteDetailView(noteID: note.id)
                     } label: {
-                        NoteRow(note: note, showsDate: false)
+                        HStack(alignment: .top) {
+                            NoteRow(note: note, showsDate: false)
+                            Image(systemName: "chevron.right")
+                                .font(.footnote.weight(.semibold))
+                                .foregroundStyle(Theme.muted)
+                                .padding(.top, 22)
+                                .accessibilityHidden(true)
+                        }
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(InkButtonStyle())
                     Rule()
                 }
             }
@@ -160,39 +181,95 @@ struct ReturnedNote: View {
     @Environment(NotebookStore.self) private var store
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var answer: (Note) -> Void
+    var open: (Note) -> Void
     @State private var shownID: UUID?
+    @State private var page = 0
+
+    private var anniversaryNotes: [Note] {
+        store.anniversaryNotes()
+    }
+
+    private var displayed: Note? {
+        let notes = anniversaryNotes
+        if notes.count > 1 {
+            let index = min(max(page, 0), notes.count - 1)
+            return notes[index]
+        }
+        return store.returned
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            if let note = store.returned {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(Copy.Home.returnedHeading(Dates.relative(note.createdAt)))
-                        .font(.system(.subheadline).weight(.semibold))
-                        .foregroundStyle(Theme.ink)
-                        .accessibilityAddTraits(.isHeader)
-                    Text(Dates.long(note.createdAt))
-                        .font(Theme.label)
-                        .foregroundStyle(Theme.muted)
-                }
-                if let parts = store.parts(of: note) {
-                    if let title = store.title(of: note) {
-                        Text(title).font(Theme.title).foregroundStyle(Theme.ink)
+            if let note = displayed {
+                PaperCard {
+                    VStack(alignment: .leading, spacing: 12) {
+                        HStack(alignment: .firstTextBaseline) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(Copy.Home.returnedHeading(Dates.relative(note.createdAt)))
+                                    .font(Theme.timeVoice)
+                                    .foregroundStyle(Theme.ink)
+                                    .accessibilityAddTraits(.isHeader)
+                                Text(Dates.long(note.createdAt))
+                                    .font(Theme.label)
+                                    .foregroundStyle(Theme.muted)
+                            }
+                            Spacer()
+                            if anniversaryNotes.count > 1 {
+                                Text(Copy.Home.anniversaryPage(page + 1, of: anniversaryNotes.count))
+                                    .font(Theme.label)
+                                    .foregroundStyle(Theme.muted)
+                            }
+                        }
+                        if let parts = store.parts(of: note) {
+                            Button { open(note) } label: {
+                                VStack(alignment: .leading, spacing: 8) {
+                                    if let title = store.title(of: note) {
+                                        Text(title).font(Theme.title).foregroundStyle(Theme.ink)
+                                    }
+                                    NoteText(parts: parts, selectable: false, large: true, collapsible: true)
+                                    let count = store.answers(to: note).count
+                                    if count > 0 {
+                                        HStack(spacing: 4) {
+                                            Text(Copy.Notes.answers(count))
+                                            Image(systemName: "chevron.right")
+                                                .font(.caption.weight(.semibold))
+                                        }
+                                        .font(Theme.label)
+                                        .foregroundStyle(Theme.accent)
+                                    }
+                                }
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(InkButtonStyle())
+                            .accessibilityHint(Copy.Home.openReturned)
+                            ActionRow {
+                                FilledButton(title: Copy.Home.writeBack, systemImage: "arrowshape.turn.up.left") { answer(note) }
+                                SoftButton(title: note.isKept ? Copy.Home.returning : Copy.Home.returnMore, systemImage: "bookmark") {
+                                    store.toggleKeep(note.id)
+                                }
+                            }
+                            if store.keepTip, note.isKept {
+                                Text(Copy.Home.keptHint).font(Theme.label).foregroundStyle(Theme.muted)
+                            }
+                        } else {
+                            Text(Copy.Home.privateLocked).font(Theme.reading).foregroundStyle(Theme.muted)
+                            UnlockButton()
+                        }
+                        if anniversaryNotes.count > 1 {
+                            HStack {
+                                WordButton(title: Copy.Home.earlierAnniversary) {
+                                    page = min(page + 1, anniversaryNotes.count - 1)
+                                }
+                                .disabled(page >= anniversaryNotes.count - 1)
+                                Spacer()
+                                WordButton(title: Copy.Home.laterAnniversary) {
+                                    page = max(page - 1, 0)
+                                }
+                                .disabled(page <= 0)
+                            }
+                        }
                     }
-                    NoteText(parts: parts, selectable: note.audience == .forThem, large: true, collapsible: true)
-                    let count = store.answers(to: note).count
-                    if count > 0 {
-                        Text(Copy.Notes.answers(count)).font(Theme.label).foregroundStyle(Theme.muted)
-                    }
-                    ActionRow {
-                        WordButton(title: Copy.Home.answer, prominent: true) { answer(note) }
-                        KeepButton(note: note)
-                    }
-                    if store.keepTip, note.isKept {
-                        Text(Copy.Home.keptHint).font(Theme.label).foregroundStyle(Theme.muted)
-                    }
-                } else {
-                    Text(Copy.Home.privateLocked).font(Theme.reading).foregroundStyle(Theme.muted)
-                    UnlockButton()
                 }
             } else if store.privateNotesWaiting() {
                 Text(Copy.Home.privateWaiting).font(Theme.reading).foregroundStyle(Theme.muted)
@@ -208,7 +285,11 @@ struct ReturnedNote: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .opacity(store.returnedID == nil || shownID == store.returnedID ? 1 : 0)
         .onAppear(perform: arrive)
-        .onChange(of: store.returnedID) { _, _ in arrive() }
+        .onChange(of: store.returnedID) { _, _ in
+            page = 0
+            arrive()
+        }
+        .sensoryFeedback(.selection, trigger: page)
     }
 
     /// The day's note settles in with a quiet fade. With Reduce Motion on, it simply appears.
@@ -231,8 +312,8 @@ struct KeepButton: View {
         WordButton(title: note.isKept ? Copy.Home.kept : Copy.Home.keep, chosen: note.isKept) {
             store.toggleKeep(note.id)
         }
-        .accessibilityLabel(Copy.Home.keep)
-        .accessibilityValue(note.isKept ? Copy.Home.kept : "")
+        .accessibilityLabel(Copy.Home.returnMore)
+        .accessibilityValue(note.isKept ? Copy.Home.returning : "")
         .accessibilityHint(Copy.Home.keptHint)
         .sensoryFeedback(.selection, trigger: note.isKept)
     }
@@ -250,6 +331,32 @@ struct UnlockButton: View {
             if let message = store.unlockMessage {
                 ProblemText(message: message, font: Theme.label)
             }
+        }
+    }
+}
+
+/// Brief undo after a delete.
+struct DeleteUndoBanner: View {
+    @Environment(NotebookStore.self) private var store
+
+    var body: some View {
+        if store.pendingDeleteMessage != nil {
+            HStack {
+                Text(Copy.Notes.deleted)
+                    .font(Theme.action)
+                    .foregroundStyle(Theme.paper)
+                Spacer()
+                Button(Copy.Notes.undo) { store.undoDelete() }
+                    .font(Theme.action)
+                    .foregroundStyle(Theme.paper)
+                    .frame(minHeight: Theme.minTarget)
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
+            .background(Theme.ink, in: Capsule())
+            .padding(.horizontal, 20)
+            .padding(.bottom, 56)
+            .transition(.move(edge: .bottom).combined(with: .opacity))
         }
     }
 }

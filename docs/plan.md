@@ -46,15 +46,15 @@
 | Out of 1.0 | Why |
 |---|---|
 | Books, Book One | 1.1. The data format already holds `bookID` |
-| PDF, HTML book, print-ready PDF | 1.1 or later; plain text first |
+| HTML book | 1.1 or later; plain text first. A typeset PDF booklet can be printed or saved from Family |
 | Letters to one child | One shared folder means every child could read them; needs its own design |
 | Widget, Watch, iPad, voice notes, AI | Not needed to prove the practice |
 
 ## Platform check
 
 - **Apple features:** iCloud Drive (iCloud Documents) container `iCloud.com.grahamdeno.frommyfather`; Keychain with
-  iCloud sync; LocalAuthentication; CryptoKit. **Permissions:** Face ID ("From My Father uses Face ID to unlock your private
-  notes.").
+  iCloud sync; LocalAuthentication; CryptoKit; Vision text recognition on the phone; camera and Photos for a journal
+  page. **Permissions:** Face ID, camera, and a chosen photo.
 - **Leaves the phone:** only the family copy (For them notes as plain text) in the person's own iCloud Drive, and the
   private-note key in their iCloud Keychain. No server of ours. **Running costs:** none at any number of users.
 - **Review risks:** 5.1.1 (privacy): no data collected, App Privacy "Data Not Collected". 2.1 (completeness): the
@@ -70,16 +70,20 @@ The full deck is `App/Copy.swift`. Key strings:
 |---|---|
 | App Store name | From My Father |
 | Welcome lead | A notebook you write to yourself. |
-| Audience | For them / Private |
-| Welcome body | What you write comes back to you, one note a day. Notes marked For them are also kept as plain text in your iCloud Drive, so your family can read them one day. Private notes stay locked. |
-| Audience hint | Saved for your family. / Stays locked on this phone. (the chosen one only) |
+| Audience | For my children / Only me |
+| Welcome body | What you write comes back to you, one note a day. Notes marked For my children are copied as plain text to your iCloud Drive, so your family can read them one day, without this app. Notes marked Only me stay locked on your devices. Nobody else can read them, including your family. |
+| Who sees what | You see every note. Your family sees only notes marked For my children, as files in iCloud Drive. Notes marked Only me never leave this app in readable form. |
+| Audience hint | Saved to your family folder in iCloud Drive. / Kept out of the family folder. Only you can open it. |
 | Returned note | From you, [a year ago today], with the full date beneath |
 | Empty return | What you write today starts coming back tomorrow. |
+| Today write | Write a new note |
+| Returned actions | Write back / Return more |
+| Scan | Scan page / Scan again. Text from your scan added. Read it over before you save. |
 | Private waiting | Your private notes are locked. Unlock them and one can come back. |
 | Title offer | Give this one a title, if you like. |
 | Answer hint | Your answer goes under the note, with today's date. |
 | Discard | Discard this note? / Discard this answer? / Discard your changes? |
-| Keep, once | Kept notes come back more often. |
+| Return more, once | Notes marked Return more come back more often. |
 | App lock | From My Father is locked. / Unlock / Lock with Face ID / The lock is on. / Turn off the lock |
 | Legacy Contact | ...Access lasts three years once Apple approves it, so tell that person to save the folder somewhere of their own. |
 | Copy failed | The last copy failed [when]. Your notes are safe in the app. Tap Copy now to try again. |
@@ -97,6 +101,7 @@ The full deck is `App/Copy.swift`. Key strings:
 
 | Date | Decision | Why |
 |---|---|---|
+| 19 Dec 2026 | Approved mockups: native tab bar, clearer Today and writing sheet, Notes search and filters, Family status card and booklet PDF, handwritten-journal scan with on-device text reading, backdated creation dates, private unlock always asks for Face ID or the passcode | Approved mockups of 19 Dec 2026 |
 | 12 Dec 2026 | Story 3.9, an app lock, joins 1.0: a setting off for new people, offered on Welcome; one Face ID opens the app and private notes; relocks on leaving | Graham's request, 12 Dec 2026 |
 | 11 Dec 2026 | Epic 3 (design review fixes) joins the frozen 1.0. One note a day replaces one per visit, preferring a note from this date in an earlier year. Accent #336BCC / #4B80DD, set apart from the ink. Drafts kept on the phone, sealed when private. Family readme rewritten with the three-year Legacy Contact limit. The scroll icon and Edit stay | Outside design review of 11 Dec 2026 (docs/audit/design-review-1.md), approved by Graham |
 | 11 Dec 2026 | Ink palette (indigo ink, ink-blue accent) in place of oxblood, and the scroll app icon | Graham's choice; the icon's background is the palette's Ink |

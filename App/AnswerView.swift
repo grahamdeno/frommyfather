@@ -70,7 +70,7 @@ struct AnswerView: View {
                     Text(Copy.Answer.hint).font(.footnote).foregroundStyle(Theme.muted)
                 }
             }
-            .padding(.horizontal, 28)
+            .pagePadding()
             .padding(.top, 24)
             .padding(.bottom, 24)
         }
@@ -86,7 +86,7 @@ struct AnswerView: View {
                 }
                 WritingActions(saveTitle: Copy.Answer.save, canSave: !isBlank, cancel: cancel, save: save)
             }
-            .padding(.horizontal, 28)
+            .pagePadding()
             .padding(.bottom, 8)
             .background(Theme.ground)
         }
@@ -116,7 +116,7 @@ struct AnswerView: View {
             Button(Copy.Write.closeAnyway, role: .destructive) { finish() }
             Button(Copy.Write.keepWriting, role: .cancel) {}
         }
-        .interactiveDismissDisabled(true)
+        .interactiveDismissDisabled(!isBlank)
         .confirmationDialog(Copy.Write.discardAnswer, isPresented: $confirmDiscard, titleVisibility: .visible) {
             Button(Copy.Write.discard, role: .destructive) {
                 if !draftLocked { store.clearDraft(draftKey) }
@@ -213,14 +213,14 @@ struct AnswersList: View {
                 ForEach(answers) { answer in
                     VStack(alignment: .leading, spacing: 6) {
                         Text(Copy.Answer.answered(Dates.long(answer.createdAt)) + (answer.audience == .private ? " · \(Copy.Write.privateLabel)" : ""))
-                            .font(Theme.label)
+                            .font(Theme.timeVoice)
                             .foregroundStyle(Theme.muted)
                         if let parts = store.parts(of: answer) {
                             NoteText(parts: parts, selectable: answer.audience == .forThem)
                             if editable {
                                 // Delete sits apart from Edit, so it is never one slip away.
                                 WordButton(title: Copy.Notes.edit) { editingAnswer = answer }
-                                WordButton(title: Copy.Notes.delete) { deletingAnswer = answer }
+                                WordButton(title: Copy.Notes.delete, destructive: true) { deletingAnswer = answer }
                                     .padding(.top, 12)
                             }
                         } else {

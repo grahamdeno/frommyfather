@@ -8,7 +8,9 @@ enum Copy {
     enum Welcome {
         static let title = "From My Father"
         static let lead = "A notebook you write to yourself."
-        static let body = "What you write comes back to you, one note a day. Notes marked For them are also kept as plain text in your iCloud Drive, so your family can read them one day. Private notes stay locked."
+        static let body = "What you write comes back to you, one note a day. Notes marked For my children are copied as plain text to your iCloud Drive, so your family can read them one day, without this app. Notes marked Only me stay locked on your devices. Nobody else can read them, including your family."
+        static let whoSees = "Who sees what, and when"
+        static let whoSeesBody = "You see every note. Your family sees only notes marked For my children, and only as files in iCloud Drive, after they can open that folder. Notes marked Only me never leave this app in readable form."
         static let nameLabel = "Your name, as your family should see it"
         static let namePlaceholder = "Name"
         static let start = "Start"
@@ -22,24 +24,35 @@ enum Copy {
         static let dismiss = "OK"
         static let writePlaceholder = "Write to yourself."
         static let writeHint = "A line, or a few pages. It finds its own shape."
-        static let answer = "Answer"
-        static let keep = "Keep"
-        static let kept = "Kept"
-        static let keptHint = "Kept notes come back more often."
+        static let writeNew = "Write a new note"
+        static let writeBack = "Write back"
+        static let returnMore = "Return more"
+        static let returning = "Returning"
+        static let answer = writeBack
+        static let keep = returnMore
+        static let kept = returning
+        static let keptHint = "Notes marked Return more come back more often."
         static let readOn = "Read on"
         static let writtenToday = "Written today"
         static let familyProblem = "Your notes aren't reaching the family folder right now. Open Family to see why."
+        static let saved = "Saved"
+        static let continueDraft = "Continue your unfinished note"
+        static let continueDraftHint = "On the drive home last night…"
+        static func anniversaryPage(_ index: Int, of total: Int) -> String { "\(index) of \(total)" }
+        static let earlierAnniversary = "Earlier year"
+        static let laterAnniversary = "Later year"
+        static let openReturned = "Opens this note so you can read it and any answers."
     }
 
     enum Write {
         static let editTitle = "Edit"
         static let save = "Save"
         static let cancel = "Cancel"
-        static let forThem = "For them"
-        static let privateLabel = "Private"
+        static let forThem = "For my children"
+        static let privateLabel = "Only me"
         static let audienceLabel = "Who this note is for"
-        static let forThemHint = "Saved for your family."
-        static let privateHint = "Stays locked on this phone."
+        static let forThemHint = "Saved to your family folder in iCloud Drive."
+        static let privateHint = "Kept out of the family folder. Only you can open it."
         static let promptPlaceholder = "Write here."
         static let titleOffer = "Give this one a title, if you like."
         static let titlePlaceholder = "Title"
@@ -54,6 +67,19 @@ enum Copy {
         static let closeLocked = "Close for now"
         static let closeLockedNoKey = "This private writing can't be kept on the phone yet, so closing now loses it. Close anyway?"
         static let closeAnyway = "Close and lose it"
+        static let scanPage = "Scan page"
+        static let scanAgain = "Scan again"
+        static let scanNotice = "Text from your scan added. Read it over before you save."
+        static let dateWritten = "Date written"
+        static let dateHint = "Dates after today can't be chosen."
+        static let scanCamera = "Take a photo"
+        static let scanPhotos = "Choose from Photos"
+        static let scanCropTitle = "Crop to entry"
+        static let scanCropHint = "Drag the corners around the entry you want."
+        static let scanRotate = "Rotate"
+        static let scanRead = "Read text"
+        static let scanFailed = "The text on that page could not be read. Try another photo, or write the note yourself."
+        static let cameraDenied = "From My Father needs the camera to photograph a journal page. You can turn the camera on in the Settings app."
     }
 
     enum Notes {
@@ -64,11 +90,19 @@ enum Copy {
         static let lock = "Lock private notes"
         static let edit = "Edit"
         static let delete = "Delete"
-        static let deleteConfirm = "Delete this note? It can't be brought back."
+        static let deleteConfirm = "Delete this note? You can undo for a few seconds."
         static let edited = "Edited"
         static func answers(_ count: Int) -> String { count == 1 ? "1 answer" : "\(count) answers" }
-        static let deleteWithAnswers = "Delete this note and its answers? They can't be brought back."
+        static let deleteWithAnswers = "Delete this note and its answers? You can undo for a few seconds."
         static let cannotOpen = "This private note can't be opened on this phone. Its key isn't here. The key may still arrive from iCloud Keychain, so delete it only if you're sure it never will."
+        static let search = "Search notes"
+        static let filterAll = "All"
+        static let filterKept = "Kept"
+        static let filterAnswered = "Answered"
+        static let filterPrivate = "Only me"
+        static let deleted = "Note deleted"
+        static let undo = "Undo"
+        static let unlockPrivateNotes = "Unlock private notes"
     }
 
     enum Tabs {
@@ -78,15 +112,15 @@ enum Copy {
     }
 
     enum Answer {
-        static let title = "Answer"
-        static let save = "Save answer"
+        static let title = "Write back"
+        static let save = "Save"
         static let hint = "Your answer goes under the note, with today's date."
         static let placeholder = "Answer yourself."
         static let privateNote = "Answers to a private note stay private."
         static func answered(_ date: String) -> String { "Answered \(date)" }
         static let answeringNow = "Answering now"
         static let label = "Your answer"
-        static let deleteConfirm = "Delete this answer? It can't be brought back."
+        static let deleteConfirm = "Delete this answer? You can undo for a few seconds."
     }
 
     enum AppLock {
@@ -113,25 +147,38 @@ enum Copy {
 
     enum Family {
         static let title = "Family"
-        static let lead = "Your notes marked For them are copied, as plain text, to a folder your family can open without this app."
+        static let lead = "Your notes marked For my children are copied, as plain text, to a folder your family can open without this app."
         static let preview = "Read it as they will"
         static let previewHint = "Opens the Read this first file and this year's notes, exactly as your family will find them."
+        static let printBook = "Print or Save Book PDF"
+        static let printBookHint = "Makes a booklet of notes marked For my children, with the Read this first preface, then opens print or share."
+        static let statusCard = "Family folder status"
+        static func synced(_ count: Int) -> String {
+            count == 1 ? "1 note for your children" : "\(count) notes for your children"
+        }
+        static let syncedToiCloud = "Synced to iCloud Drive"
+        static let syncedLocal = "On this phone only"
         static let whereHeading = "Where they are"
         static let whereBody = "In the Files app, under iCloud Drive, in the folder named From My Father. There is one file for each year, and a file called Read this first."
         static let whereBodyLocal = "Right now they are only on this phone, in the Files app under On My iPhone, in the folder named From My Father. Turn on iCloud Drive so they reach your iCloud account, where your family can get them."
-        static let legacyHeading = "Add a Legacy Contact"
+        static let legacyHeading = "Set up a Legacy Contact"
         static let legacyDoneHeading = "How your family gets them"
-        static let legacyBody = "Add a Legacy Contact in the Settings app: tap your name, then Sign-In & Security, then Legacy Contact. After your death, that person can ask Apple for access to your iCloud data, including this folder. Keep a copy of the access key with your will or estate papers. Access lasts three years once Apple approves it, so tell that person to save the folder somewhere of their own."
+        static let legacyBody = "Add a Legacy Contact in the Settings app. After your death, that person can ask Apple for access to your iCloud data, including this folder. Keep a copy of the access key with your will or estate papers. Access lasts three years once Apple approves it, so tell that person to save the folder somewhere of their own."
+        static let legacyStep1 = "Open the Settings app and tap your name."
+        static let legacyStep2 = "Tap Sign-In & Security, then Legacy Contact."
+        static let legacyStep3 = "Add the person you trust, and keep the access key with your will."
+        static let notYet = "Not yet"
         static let legacyMarkDone = "I've added a Legacy Contact"
         static let legacyDone = "You've added a Legacy Contact."
         static let legacyUndo = "Not yet"
         static let privateHeading = "What stays private"
-        static let privateBody = "Notes marked Private are not copied to the folder, and a note you change to Private leaves it at the next copy. Their key is kept in your iCloud Keychain, which Legacy Contacts cannot open."
+        static let privateBody = "Notes marked Only me are not copied to the folder, and a note you change to Only me leaves it at the next copy. Their key is kept in your iCloud Keychain, which Legacy Contacts cannot open."
         static let printHeading = "A copy they can hold"
-        static let printBody = "The yearly files can be printed or kept on a drive with your papers. Plain text will still open decades from now."
+        static let printBody = "The yearly files can be printed or kept on a drive with your papers. Plain text will still open decades from now. Print or Save Book PDF makes a typeset booklet of the same notes."
         static let statusHeading = "The family copy"
         static let saveNow = "Copy now"
         static let nameLabel = "Name on the notes"
+        static let lockAndName = "App Lock & Your Name"
         static let never = "Not copied yet."
         static func copied(_ when: String) -> String { "Copied to iCloud Drive \(when)." }
         static func copiedLocal(_ when: String) -> String { "Copied \(when), but only to this phone. iCloud Drive is off, so your family could not reach these files. Turn on iCloud Drive in Settings." }
@@ -141,6 +188,8 @@ enum Copy {
         static let keepBothHint = "The earlier files stay exactly as they are. This notebook is copied into its own folder inside From My Father."
         static let checking = "Checking the From My Father folder in iCloud Drive before the first copy. This can take a minute after installing. Tap Copy now to check again. If it stays like this, Keep both copies this notebook into a folder of its own."
         static func folderName(_ name: String) -> String { "This notebook is copied into the folder named \u{201C}\(name)\u{201D}, inside the From My Father folder." }
+        static let bookFileName = "From My Father.pdf"
+        static let readThisFirst = "Read this first"
     }
 
     enum Errors {
@@ -148,7 +197,7 @@ enum Copy {
         static let newerSchema = "Your notebook was saved by a newer version of From My Father. Update the app to read it. Nothing has been changed."
         static let cannotSave = "That note could not be saved. Your writing is still here. Try Save again."
         static let cannotSeal = "That private note could not be locked, so it was not saved. Check that iCloud Keychain is on, then try again."
-        static let keyWaiting = "The key for your private notes isn't on this phone, so this private note was not saved. It comes from iCloud Keychain: check that it is on in Settings, under your name, then iCloud. It can take a while to arrive after iCloud Keychain is turned on. Notes For them can still be saved."
+        static let keyWaiting = "The key for your private notes isn't on this phone, so this private note was not saved. It comes from iCloud Keychain: check that it is on in Settings, under your name, then iCloud. It can take a while to arrive after iCloud Keychain is turned on. Notes For my children can still be saved."
         static let keyMismatch = "This phone has a different key from the one your private notes were locked with, so this private note was not saved. Nothing was changed. Check that you are signed in to the same Apple Account with iCloud Keychain on."
         static let cannotDelete = "That note could not be deleted. Nothing was changed. Try again."
         static let recovered = "Your notebook file could not be read, so From My Father opened its second copy. The unreadable file was kept aside, not deleted. Check that your latest notes are here."

@@ -1,0 +1,66 @@
+name: Simulator screenshots
+
+on:
+  pull_request:
+    paths-ignore: ["docs/**", "**.md", "site/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Builds the iPhone app for the iOS Simulator, seeds fictional demo notes, and saves PNG screenshots of
+# Today, the writing sheet, Notes, note detail, and Family. Uploads those pictures as workflow artifacts.
+# Does not archive, sign, upload to TestFlight, or write to App Store Connect.
+jobs:
+  screenshots:
+    name: Simulator screenshots
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Privacy guard
+        run: |
+          python3 -I scripts/privacy_guard.py --self-test
+          python3 -I scripts/privacy_guard.py
+
+      - name: Generate the Xcode project
+        run: |
+          brew install xcodegen
+          xcodegen --version
+          xcodegen generate
+
+      - name: Boot an iPhone simulator
+        id: sim
+        run: |
+          set -euo pipefail
+          UDID=$(python3 -c 'import json,subprocess,sys; data=json.loads(subprocess.check_output(["xcrun","simctl","list","devices","available","-j"])); matches=[d["udid"] for runtime,devices in data.get("devices",{}).items() if "iOS-26" in runtime for d in devices if d.get("isAvailable") and str(d.get("name","")).startswith("iPhone")]; print(matches[0]) if matches else sys.exit(1)')
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+          echo "Using iPhone simulator $UDID"
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+
+      - name: Capture screenshots
+        env:
+          SCREENSHOT_DIR: ${{ github.workspace }}/screenshots
+          TEST_RUNNER_SCREENSHOT_DIR: ${{ github.workspace }}/screenshots
+        run: |
+          set -euo pipefail
+          mkdir -p "$SCREENSHOT_DIR"
+          xcodebuild \
+            -project FromMyFather.xcodeproj \
+            -scheme FromMyFather \
+            -destination "platform=iOS Simulator,id=${{ steps.sim.outputs.udid }},arch=arm64" \
+            -configuration Debug \
+            ONLY_ACTIVE_ARCH=YES \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            -resultBundlePath "$RUNNER_TEMP/screenshots.xcresult" \
+            test
+
+      - name: Upload screenshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: simulator-screenshots
+          path: screenshots/*.png
+          if-no-files-found: error

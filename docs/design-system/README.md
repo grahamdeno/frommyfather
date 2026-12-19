@@ -1,4 +1,4 @@
-# From My Father design system (version 3, 12 Dec 2026)
+# From My Father design system (version 4, 19 Dec 2026)
 
 Paper and ink. The app should feel like a notebook, not a dashboard.
 
@@ -7,52 +7,55 @@ Paper and ink. The app should feel like a notebook, not a dashboard.
 | Role | Light | Dark | Contrast on ground | Against ink |
 |---|---|---|---|---|
 | Ground | #F4F1EA | #16151F | | |
+| Paper elevated (sheets, returned-note cards) | #FAF8F3 | #1F1E2A | | |
 | Ink (text) | #1F1E3A | #E9E7F2 | 14.3 / 14.8 | |
 | Muted (labels) | #5F6878 | #9AA2B4 | 5.0 / 7.1 | |
-| Accent (ink blue, actions and chosen states only) | #336BCC | #4B80DD | 4.5 / 4.7 | 3.2 / 3.2 |
+| Accent (Prussian, actions and chosen states) | #2B5EA8 | #5C8FE6 | 5.7 / 5.6 | 2.5 / 2.6 |
+| Danger (Delete, Discard) | #9E3B33 | #E07A72 | 6.0 / 6.2 | |
+| Slate (Only me tint, quiet fills) | #E4E8EE | #2A313D | decorative | |
 | Rule (borders) | #D9D4C8 | #2F2E3C | decorative only | |
 
-Increase Contrast versions (12 Dec 2026): Accent #24509E / #8FB0EE (6.9 / 8.3), Muted #3F4756 / #C2C8D4
-(8.3 / 10.8), Rule #8C8578 / #6A6982 (3.2 / 3.4).
+Increase Contrast versions: Accent #1E4582 / #8FB0EE, Muted #3F4756 / #C2C8D4, Rule #8C8578 / #6A6982.
 
-The accent is set apart from the ink by at least 3:1 in both modes (design review of 11 Dec 2026: the earlier
-#2E4B7C was 1.85:1 against the ink, so prominent words looked like plain text). It marks actions and chosen states
-only. Problems are shown in ink, with their first sentence in semibold, never in the accent. The accent is never the
-only signal: the words say what it means, and a chosen state is also underlined.
+The accent marks actions and chosen states. Filled buttons use white text in light mode and dark ground text in dark
+mode, so the label meets AA on the accent. Problems stay in ink, with their first sentence in semibold. Delete uses
+the archival crimson, and the word Delete is always shown.
 
 - **Type:** New York (system serif) for writing and reading, San Francisco for labels and actions. Dynamic Type
-  styles only. A short note (one paragraph, up to 280 characters) reads at `.title2` on Today and `.title3`
-  elsewhere; a longer one reads at `.body` serif with 12 pt between paragraphs. Place headings (Notes, Family) are
-  `.largeTitle` serif in the page, not system navigation titles. No italics.
-- **Spacing:** 28 pt page padding everywhere; 12 to 28 pt between groups.
-- **Fields:** a single muted underline, never a box.
-- **Motion:** the day's returned note fades in over 0.6 s, once; with Reduce Motion on it simply appears. Otherwise
-  system transitions only.
-- **Haptics:** a soft tap on Save; a selection tap on Keep.
+  styles only. A short note reads at `.title2` on Today and `.title3` elsewhere; a longer one, and the writing
+  sheet once a note runs long, reads at `.body` serif. Time-voice lines ("From you, a year ago today", answer dates)
+  use New York italic. Place headings (Notes, Family) are `.largeTitle` serif in the page.
+- **Spacing:** 28 pt page padding; 20 pt at accessibility Dynamic Type sizes. 12 to 28 pt between groups. Screens
+  under the tab bar keep 96 pt of bottom scroll space so the last line clears the floating tab bar.
+- **Fields:** the writing sheet sits on elevated paper. Other fields may keep a muted underline.
+- **Motion:** the day's returned note fades in over 0.6 s, once; with Reduce Motion on it simply appears. The title
+  field on a long note eases in; Reduce Motion shows it at once. Buttons use a short press fade and a small scale,
+  without the scale when Reduce Motion is on.
+- **Haptics:** a soft tap on Save; a selection tap on tab switches, the audience switch, and Return more.
 
 Source: `App/Theme.swift`, `App/Assets.xcassets`.
 
 ## Components
 
-- **WordButton:** a plain word, at least 44 pt tall, no box or fill. Prominent words are the accent color, others
-  ink; a disabled word turns muted; a chosen word (Kept) is underlined in the accent. VoiceOver reads the word.
+- **WordButton:** a word, at least 44 pt tall. Prominent words are the accent; Delete is the danger color. Press
+  uses `InkButtonStyle`.
+- **FilledButton / SoftButton:** the day's main actions (Write a new note, Write back, Print or Save Book PDF) and
+  quieter companions (Return more, Read it as they will).
 - **ActionRow:** word actions in a row that becomes a column at large text sizes.
-- **WritingActions:** Cancel and Save at the bottom of a writing sheet, a column at large text sizes.
-- **AudiencePicker:** For them and Private as two words; the chosen one is semibold, underlined in the accent. The
-  one-line hint under the page says what the chosen one means.
-- **Tabs:** Today, Notes, Family as words along the bottom; the current one in ink, semibold and underlined. VoiceOver
-  reads them as a tab bar. They stop growing at the first accessibility text size and show the large-content view.
-  Tapping the current word goes back to the top of that place.
-- **NoteText:** sized by shape (see Type); on Today a long note shows its opening and a Read on word.
+- **AudiencePicker:** For my children and Only me as a two-part switch. Only me uses the slate tint and a lock.
+- **Tabs:** a native tab bar: Today, Notes, Family, each with a simple symbol. VoiceOver reads the words.
+- **NoteText:** sized by shape; on Today a long note shows its opening and a Read on word.
 - **ProblemText:** a problem in ink, its first sentence semibold.
 - **PrivacyCover:** the paper ground over private text whenever the app is not active, and over private writing
   after private notes lock, with Unlock. With the app lock on, it covers every screen until Face ID passes.
+  Unlocking private notes always asks for Face ID or the passcode, even when the app lock is off.
+- **PaperCard:** elevated paper for the returned note, the writing page, and the family status card.
 
 ## Rules
 
-- Actions are words, never icon-only.
+- Actions are words. A symbol may sit beside a word; it is never the only label.
 - One job per screen.
-- No counts, streaks or badges anywhere.
+- No streaks, mood scores, or guilt copy.
 - Never color alone: the words say it.
 
 ## Icon

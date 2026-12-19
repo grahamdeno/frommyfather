@@ -30,6 +30,10 @@
 	<true/>
 	<key>NSFaceIDUsageDescription</key>
 	<string>From My Father uses Face ID to open the app, when you turn on the lock, and to unlock your private notes.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>From My Father uses the camera to photograph a handwritten journal page so the text can be read on this phone.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>From My Father uses a photo you choose to read a handwritten journal page on this phone.</string>
 	<key>NSUbiquitousContainers</key>
 	<dict>
 		<key>iCloud.com.grahamdeno.frommyfather</key>
@@ -59,6 +63,8 @@
 	<key>UISupportedInterfaceOrientations</key>
 	<array>
 		<string>UIInterfaceOrientationPortrait</string>
+		<string>UIInterfaceOrientationLandscapeLeft</string>
+		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
 </dict>
 </plist>

@@ -2,13 +2,14 @@ import NotebookCore
 import QuickLook
 import SwiftUI
 
-/// The one page on how the family gets the notes, and whether the last copy worked.
+/// How the notes reach the family, and whether that is set up.
 struct FamilyView: View {
     @Environment(NotebookStore.self) private var store
     @State private var name = ""
     @State private var copying = false
     @State private var previewURL: URL?
     @State private var previewURLs: [URL] = []
+    @State private var bookURL: URL?
     @Environment(\.scenePhase) private var phase
 
     private var status: String {
@@ -33,31 +34,23 @@ struct FamilyView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 24) {
+            VStack(alignment: .leading, spacing: 20) {
                 PlaceHeading(text: Copy.Family.title)
-                Text(Copy.Family.lead).font(Theme.reading).foregroundStyle(Theme.ink)
-
-                // Until the person marks it done, the one step outside the app comes first.
-                if !store.legacyContactAdded { legacySection }
-
-                FamilySection(heading: Copy.Family.statusHeading) {
-                    if statusIsProblem {
-                        ProblemText(message: status)
-                    } else {
-                        Text(status)
+                statusCard
+                if !store.legacyContactAdded { legacyCard }
+                disclosure(Copy.Family.whereHeading, systemImage: "folder") {
+                    Text(store.lastExport?.place == .onThisPhone ? Copy.Family.whereBodyLocal : Copy.Family.whereBody)
+                    if let folder = store.notebook.familyFolderName {
+                        Text(Copy.Family.folderName(folder)).font(Theme.label).foregroundStyle(Theme.muted)
                     }
-                    ActionRow {
-                        WordButton(title: Copy.Family.saveNow) {
-                            copying = true
-                            Task {
-                                await store.exportNow()
-                                copying = false
-                            }
+                    WordButton(title: Copy.Family.saveNow) {
+                        copying = true
+                        Task {
+                            await store.exportNow()
+                            copying = false
                         }
-                        .disabled(copying)
-                        WordButton(title: Copy.Family.preview, prominent: true, action: openPreview)
-                            .accessibilityHint(Copy.Family.previewHint)
                     }
+                    .disabled(copying)
                     if store.lastExport?.problem == .otherNotebook || store.lastExport?.problem == .checking {
                         WordButton(title: Copy.Family.keepBoth, prominent: true) {
                             copying = true
@@ -69,24 +62,20 @@ struct FamilyView: View {
                         .disabled(copying)
                         Text(Copy.Family.keepBothHint).font(Theme.label).foregroundStyle(Theme.muted)
                     }
-                    if let folder = store.notebook.familyFolderName {
-                        Text(Copy.Family.folderName(folder)).font(Theme.label).foregroundStyle(Theme.muted)
-                    }
                 }
-                FamilySection(heading: Copy.Family.whereHeading) {
-                    Text(store.lastExport?.place == .onThisPhone ? Copy.Family.whereBodyLocal : Copy.Family.whereBody)
+                disclosure(Copy.Family.privateHeading, systemImage: "lock") {
+                    Text(Copy.Family.privateBody)
+                    Text(Copy.Family.printBody)
                 }
-                if store.legacyContactAdded { legacySection }
-                FamilySection(heading: Copy.AppLock.heading) { AppLockChoice(offer: false) }
-                FamilySection(heading: Copy.Family.privateHeading) { Text(Copy.Family.privateBody) }
-                FamilySection(heading: Copy.Family.printHeading) { Text(Copy.Family.printBody) }
-                FamilySection(heading: Copy.Family.nameLabel) {
+                disclosure(Copy.Family.lockAndName, systemImage: "person.crop.circle") {
+                    AppLockChoice(offer: false)
                     UnderlinedField(placeholder: Copy.Welcome.namePlaceholder, text: $name, accessibilityLabel: Copy.Family.nameLabel)
                         .onSubmit { saveName() }
                 }
+                if store.legacyContactAdded { legacyCard }
             }
-            .padding(.horizontal, 28)
-            .padding(.bottom, 24)
+            .pagePadding()
+            .padding(.bottom, Theme.tabClearance)
         }
         .background(Theme.ground.ignoresSafeArea())
         .navigationTitle(Copy.Family.title)
@@ -96,7 +85,6 @@ struct FamilyView: View {
             name = store.notebook.familyName ?? ""
             removePreviewFiles()
         }
-        // The three places stay alive, so the name is saved a moment after typing stops, not on leaving the page.
         .task(id: name) {
             try? await Task.sleep(for: .seconds(1))
             guard !Task.isCancelled else { return }
@@ -105,13 +93,11 @@ struct FamilyView: View {
         .onChange(of: phase) { _, now in
             guard now != .active else { return }
             saveName()
-            // With the lock on, the preview closes before iOS takes the app switcher picture.
             if store.appLockEnabled, previewURL != nil {
                 previewURL = nil
                 removePreviewFiles()
             }
         }
-        // The system preview sits above every cover, so it closes when the app lock comes up.
         .onChange(of: store.appLocked) { _, locked in
             if locked {
                 previewURL = nil
@@ -122,6 +108,101 @@ struct FamilyView: View {
         .onChange(of: previewURL) { _, url in
             if url == nil { removePreviewFiles() }
         }
+        .accessibilityIdentifier("family-screen")
+    }
+
+    private var statusCard: some View {
+        PaperCard {
+            VStack(alignment: .leading, spacing: 12) {
+                Text(Copy.Family.statusCard)
+                    .font(Theme.label.weight(.semibold))
+                    .foregroundStyle(Theme.muted)
+                    .textCase(.uppercase)
+                HStack(alignment: .top, spacing: 8) {
+                    Image(systemName: statusIsProblem ? "exclamationmark.circle" : "checkmark.circle.fill")
+                        .foregroundStyle(statusIsProblem ? Theme.ink : Color.green)
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(store.lastExport?.place == .iCloudDrive && store.lastExport?.problem == nil
+                             ? Copy.Family.syncedToiCloud
+                             : (store.lastExport?.place == .onThisPhone ? Copy.Family.syncedLocal : Copy.Family.statusHeading))
+                            .font(Theme.action)
+                            .foregroundStyle(Theme.ink)
+                        Text(Copy.Family.synced(store.forThemCount))
+                            .font(Theme.label)
+                            .foregroundStyle(Theme.muted)
+                    }
+                }
+                if statusIsProblem {
+                    ProblemText(message: status, font: Theme.label)
+                }
+                SoftButton(title: Copy.Family.preview, action: openPreview)
+                    .accessibilityHint(Copy.Family.previewHint)
+                FilledButton(title: Copy.Family.printBook, systemImage: "printer", action: makeBook)
+                    .accessibilityHint(Copy.Family.printBookHint)
+            }
+        }
+    }
+
+    private var legacyCard: some View {
+        PaperCard {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack {
+                    Text(store.legacyContactAdded ? Copy.Family.legacyDoneHeading : Copy.Family.legacyHeading)
+                        .font(Theme.action)
+                        .foregroundStyle(Theme.ink)
+                        .accessibilityAddTraits(.isHeader)
+                    Spacer()
+                    if !store.legacyContactAdded {
+                        Text(Copy.Family.notYet)
+                            .font(Theme.label)
+                            .foregroundStyle(Theme.muted)
+                    }
+                }
+                numbered(1, Copy.Family.legacyStep1)
+                numbered(2, Copy.Family.legacyStep2)
+                numbered(3, Copy.Family.legacyStep3)
+                Text(Copy.Family.legacyBody)
+                    .font(Theme.label)
+                    .foregroundStyle(Theme.muted)
+                if store.legacyContactAdded {
+                    Text(Copy.Family.legacyDone).font(Theme.label).foregroundStyle(Theme.muted)
+                    WordButton(title: Copy.Family.legacyUndo) { store.setLegacyContactAdded(false) }
+                } else {
+                    WordButton(title: Copy.Family.legacyMarkDone, prominent: true) { store.setLegacyContactAdded(true) }
+                }
+            }
+        }
+    }
+
+    private func numbered(_ n: Int, _ text: String) -> some View {
+        HStack(alignment: .top, spacing: 10) {
+            Text("\(n)")
+                .font(Theme.action)
+                .foregroundStyle(Theme.accent)
+                .frame(width: 22, alignment: .leading)
+            Text(text)
+                .font(.body)
+                .foregroundStyle(Theme.ink)
+        }
+    }
+
+    private func disclosure<Content: View>(_ title: String, systemImage: String, @ViewBuilder content: @escaping () -> Content) -> some View {
+        DisclosureGroup {
+            VStack(alignment: .leading, spacing: 8) {
+                content()
+            }
+            .padding(.top, 8)
+            .font(.body)
+            .foregroundStyle(Theme.ink)
+        } label: {
+            Label(title, systemImage: systemImage)
+                .font(Theme.action)
+                .foregroundStyle(Theme.ink)
+                .frame(minHeight: Theme.minTarget, alignment: .leading)
+        }
+        .padding(14)
+        .background(Theme.paper, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 
     private func saveName() {
@@ -130,23 +211,9 @@ struct FamilyView: View {
         store.setFamilyName(trimmed)
     }
 
-    private var legacySection: some View {
-        FamilySection(heading: store.legacyContactAdded ? Copy.Family.legacyDoneHeading : Copy.Family.legacyHeading) {
-            Text(Copy.Family.legacyBody)
-            if store.legacyContactAdded {
-                Text(Copy.Family.legacyDone).font(Theme.label).foregroundStyle(Theme.muted)
-                WordButton(title: Copy.Family.legacyUndo) { store.setLegacyContactAdded(false) }
-            } else {
-                WordButton(title: Copy.Family.legacyMarkDone, prominent: true) { store.setLegacyContactAdded(true) }
-            }
-        }
-    }
-
-    /// Writes the Read this first file and this year's notes, exactly as the family copy holds them, to a temporary
-    /// folder and opens them in the system preview. Only For them notes are in these files, as in the family copy.
     private func openPreview() {
         removePreviewFiles()
-        let files = FamilyExport.files(for: store.notebook)
+        let files = FamilyExport.files(for: store.notebookForExport)
         let year = Calendar(identifier: .gregorian).component(.year, from: Date())
         var names = [FamilyExport.readmeFileName]
         if files["Notes \(year).txt"] != nil {
@@ -166,21 +233,15 @@ struct FamilyView: View {
         previewURL = urls.first
     }
 
+    private func makeBook() {
+        guard let url = BookPDF.writeTemporary(notebook: store.notebookForExport) else { return }
+        bookURL = url
+        BookPrint.printOrShare(url: url)
+    }
+
     private func removePreviewFiles() {
         try? FileManager.default.removeItem(at: FileManager.default.temporaryDirectory.appendingPathComponent("FamilyPreview"))
         previewURLs = []
-    }
-
-    private struct FamilySection<Content: View>: View {
-        let heading: String
-        @ViewBuilder let content: Content
-
-        var body: some View {
-            VStack(alignment: .leading, spacing: 8) {
-                Text(heading).font(Theme.action).foregroundStyle(Theme.ink).accessibilityAddTraits(.isHeader)
-                content.font(.body).foregroundStyle(Theme.ink)
-            }
-        }
     }
 }
 
