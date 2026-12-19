@@ -603,4 +603,82 @@ final class NotebookCoreTests: XCTestCase {
         XCTAssertEqual(booklet.years.first?.entries.first?.title, "On staying")
         XCTAssertEqual(booklet.years.first?.entries.first?.answers.first?.text, "Better at it now.")
     }
+
+    // MARK: Phase 2
+
+    func testBackupZipHoldsFamilyFilesAndNeverPrivateText() throws {
+        let sealed = try Sealer(keyData: Sealer.newKeyData()).seal([NotePart(text: "PRIVATE-MARKER")])
+        var leaky = note("PRIVATE-MARKER", date(2026, 5, 1), audience: .private)
+        leaky.sealed = sealed
+        let shared = note("for the family", date(2025, 5, 2))
+        let notebook = Notebook(notes: [leaky, shared], familyName: "Alex")
+        var files: [String: Data] = [:]
+        for (name, text) in BackupArchive.textFiles(for: notebook) {
+            files[name] = Data(text.utf8)
+        }
+        files[BackupArchive.bookletFileName] = Data("PDF-BYTES".utf8)
+        let zip = BackupArchive.zip(files: files)
+        XCTAssertEqual(Array(zip.prefix(2)), [0x50, 0x4b])
+        let names = BackupArchive.entryNames(in: zip)
+        XCTAssertTrue(names.contains(FamilyExport.readmeFileName))
+        XCTAssertTrue(names.contains("Notes 2025.txt"))
+        XCTAssertTrue(names.contains(BackupArchive.bookletFileName))
+        XCTAssertFalse(names.contains("Notes 2026.txt"))
+        let dumped = names.compactMap { BackupArchive.entry($0, in: zip) }.map { String(decoding: $0, as: UTF8.self) }.joined()
+        XCTAssertFalse(dumped.contains("PRIVATE-MARKER"))
+        XCTAssertTrue(dumped.contains("for the family"))
+        XCTAssertEqual(BackupArchive.fileName(on: date(2026, 12, 19), calendar: calendar), "From My Father backup 2026-12-19.zip")
+    }
+
+    func testAnnualCheckInShowsAfterJanuaryWhenPriorYearHasNotes() {
+        let notes = [note("last year", date(2026, 6, 1))]
+        XCTAssertEqual(AnnualCheckIn.yearToReview(now: date(2027, 1, 2), notes: notes, dismissedYear: nil, calendar: calendar), 2026)
+        XCTAssertNil(AnnualCheckIn.yearToReview(now: date(2026, 12, 19), notes: notes, dismissedYear: nil, calendar: calendar))
+        XCTAssertNil(AnnualCheckIn.yearToReview(now: date(2027, 2, 1), notes: notes, dismissedYear: nil, calendar: calendar))
+        XCTAssertNil(AnnualCheckIn.yearToReview(now: date(2027, 1, 2), notes: notes, dismissedYear: 2026, calendar: calendar))
+        XCTAssertNil(AnnualCheckIn.yearToReview(now: date(2027, 1, 2), notes: [], dismissedYear: nil, calendar: calendar))
+    }
+
+    func testWidgetSnapshotHidesTextWhenLockedAndNeverShowsPrivateNotes() {
+        let shared = note("Stay for the last five minutes.", date(2025, 12, 19))
+        let secret = note("PRIVATE-MARKER", date(2025, 12, 19), audience: .private)
+        let locked = WidgetContent.snapshot(
+            returned: shared,
+            parts: shared.parts,
+            title: nil,
+            appLockEnabled: true,
+            dateLine: "Friday, December 19, 2025"
+        )
+        XCTAssertEqual(locked.kind, .locked)
+        XCTAssertFalse(locked.body.contains("Stay for the last five minutes."))
+        let open = WidgetContent.snapshot(
+            returned: shared,
+            parts: shared.parts,
+            title: nil,
+            appLockEnabled: false,
+            dateLine: "Friday, December 19, 2025"
+        )
+        XCTAssertEqual(open.kind, .note)
+        XCTAssertTrue(open.body.contains("Stay for the last five minutes."))
+        let hidden = WidgetContent.snapshot(
+            returned: secret,
+            parts: [NotePart(text: "PRIVATE-MARKER")],
+            title: nil,
+            appLockEnabled: false,
+            dateLine: "Friday, December 19, 2025"
+        )
+        XCTAssertEqual(hidden.kind, .privateReturned)
+        XCTAssertFalse(hidden.body.contains("PRIVATE-MARKER"))
+        XCTAssertFalse(hidden.heading.contains("PRIVATE-MARKER"))
+    }
+
+    func testNoteYearsListsOriginalYearsNewestFirst() {
+        let notes = [
+            note("a", date(2024, 3, 1)),
+            note("b", date(2026, 1, 1)),
+            note("c", date(2025, 8, 1))
+        ]
+        XCTAssertEqual(NoteYears.years(in: notes, calendar: calendar), [2026, 2025, 2024])
+        XCTAssertEqual(NoteYears.years(in: [note("only", date(2026, 2, 2))], calendar: calendar), [2026])
+    }
 }

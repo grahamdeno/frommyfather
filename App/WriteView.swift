@@ -122,6 +122,7 @@ struct WriteView: View {
                         AudienceHint(audience: audience)
                     }
                 }
+                .readingColumn()
                 .pagePadding()
                 .padding(.top, 12)
                 .padding(.bottom, 24)
@@ -174,8 +175,7 @@ struct WriteView: View {
             titleVisibility: .visible
         ) {
             Button(Copy.Write.discard, role: .destructive) {
-                if !draftLocked { store.clearDraft(draftKey) }
-                finish()
+                discardUnsaved()
             }
             Button(Copy.Write.keepWriting, role: .cancel) {}
         }
@@ -348,6 +348,24 @@ struct WriteView: View {
             if !draftLocked { store.clearDraft(draftKey) }
             finish()
         }
+    }
+
+    /// Keeps the confirmation, then holds the unsaved draft so Undo discard can bring it back.
+    private func discardUnsaved() {
+        if !draftLocked, !isLegacy {
+            store.holdDiscardedDraft(
+                key: draftKey,
+                audience: effectiveAudience,
+                text: text,
+                title: showsTitle ? title : "",
+                createdAt: createdAt,
+                mustSeal: mustSeal
+            )
+            store.clearDraft(draftKey)
+        } else if !draftLocked {
+            store.clearDraft(draftKey)
+        }
+        finish()
     }
 
     private func finish() {

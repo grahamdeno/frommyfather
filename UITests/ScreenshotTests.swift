@@ -36,6 +36,25 @@ final class ScreenshotTests: XCTestCase {
             tapTab(app, "Family")
             XCTAssertTrue(app.staticTexts["Family"].waitForExistence(timeout: 10))
         }
+
+        capture(named: "06-family-bottom", arguments: ["-ScreenshotDemo", "-ScreenshotFamilyScroll"]) { app in
+            tapTab(app, "Family")
+            XCTAssertTrue(app.staticTexts["Family"].waitForExistence(timeout: 10))
+            app.swipeUp()
+            app.swipeUp()
+            XCTAssertTrue(
+                app.staticTexts["What stays private"].waitForExistence(timeout: 4)
+                    || app.buttons["Save Backup ZIP"].waitForExistence(timeout: 2)
+                    || app.staticTexts["Save Backup ZIP"].waitForExistence(timeout: 2)
+            )
+        }
+
+        capture(named: "07-settings", arguments: ["-ScreenshotDemo", "-ScreenshotSettings"]) { app in
+            XCTAssertTrue(
+                app.staticTexts["Settings"].waitForExistence(timeout: 10)
+                    || app.buttons["Done"].waitForExistence(timeout: 2)
+            )
+        }
     }
 
     private func tapTab(_ app: XCUIApplication, _ name: String) {

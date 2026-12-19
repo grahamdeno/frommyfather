@@ -9,7 +9,8 @@ permissions:
   contents: read
 
 # Builds the iPhone app for the iOS Simulator, seeds fictional demo notes, and saves PNG screenshots of
-# Today, the writing sheet, Notes, note detail, and Family. Uploads those pictures as workflow artifacts.
+# Today, the writing sheet, Notes, note detail, Family (including the bottom of the page), and Settings.
+# Uploads those pictures as workflow artifacts.
 # Does not archive, sign, upload to TestFlight, or write to App Store Connect.
 jobs:
   screenshots:

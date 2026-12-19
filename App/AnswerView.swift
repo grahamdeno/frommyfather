@@ -70,6 +70,7 @@ struct AnswerView: View {
                     Text(Copy.Answer.hint).font(.footnote).foregroundStyle(Theme.muted)
                 }
             }
+            .readingColumn()
             .pagePadding()
             .padding(.top, 24)
             .padding(.bottom, 24)
@@ -119,7 +120,17 @@ struct AnswerView: View {
         .interactiveDismissDisabled(!isBlank)
         .confirmationDialog(Copy.Write.discardAnswer, isPresented: $confirmDiscard, titleVisibility: .visible) {
             Button(Copy.Write.discard, role: .destructive) {
-                if !draftLocked { store.clearDraft(draftKey) }
+                if !draftLocked {
+                    store.holdDiscardedDraft(
+                        key: draftKey,
+                        audience: effectiveAudience,
+                        text: text,
+                        title: "",
+                        createdAt: nil,
+                        mustSeal: mustSeal
+                    )
+                    store.clearDraft(draftKey)
+                }
                 finish()
             }
             Button(Copy.Write.keepWriting, role: .cancel) {}

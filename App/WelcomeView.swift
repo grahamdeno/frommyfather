@@ -34,15 +34,16 @@ struct WelcomeView: View {
                         .textContentType(.name)
                         .submitLabel(.done)
                 }
-                AppLockChoice(offer: true)
                 WordButton(title: Copy.Welcome.start, prominent: true) {
                     store.start(familyName: name)
                 }
             }
+            .readingColumn()
             .pagePadding()
             .padding(.top, 40)
             .padding(.bottom, 24)
         }
         .scrollDismissesKeyboard(.interactively)
+        .background(Theme.ground.ignoresSafeArea())
     }
 }
