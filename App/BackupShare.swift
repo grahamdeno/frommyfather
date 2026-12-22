@@ -11,14 +11,7 @@ enum BackupShare {
             files[name] = Data(text.utf8)
         }
         files[BackupArchive.bookletFileName] = BookPDF.make(notebook: notebook)
-        let zip = BackupArchive.zip(files: files)
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent(BackupArchive.fileName(on: Date()))
-        do {
-            try zip.write(to: url, options: .atomic)
-            return url
-        } catch {
-            return nil
-        }
+        return ExportFiles.write(BackupArchive.zip(files: files), named: BackupArchive.fileName(on: Date()))
     }
 
     @MainActor

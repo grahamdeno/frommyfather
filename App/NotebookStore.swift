@@ -2,6 +2,7 @@ import Foundation
 import NotebookCore
 import LocalAuthentication
 import Observation
+import UIKit
 
 /// The app's single source of truth: the notebook on disk, private-note sealing, the note that came back, and the
 /// family copy.
@@ -43,10 +44,16 @@ final class NotebookStore {
     private(set) var showLockOffer = false
     /// Settings asks Family to open the preview after the sheet closes.
     var openFamilyFromSettings = false
+    /// Set with `openFamilyFromSettings` so Family opens the Read it as they will preview itself.
+    var familyPreviewRequested = false
     /// After Undo discard, Today reopens the writing sheet.
     private(set) var reopenDiscardedWrite = false
     /// After Undo discard of an answer, Today reopens that answer sheet.
     private(set) var reopenDiscardedAnswerID: UUID?
+    /// Writing brought back by Undo discard, handed straight to the reopened sheet in memory.
+    @ObservationIgnored private var restoredDraft: DiscardedDraft?
+    /// How long Undo stays offered after a delete or a discard.
+    static let undoWindow: Duration = .seconds(10)
 
     private let fileURL: URL
     private let defaults: UserDefaults
@@ -61,8 +68,9 @@ final class NotebookStore {
     @ObservationIgnored private var pendingDeleteTask: Task<Void, Never>?
     @ObservationIgnored private var discardedDraftTask: Task<Void, Never>?
     @ObservationIgnored private var savedBannerTask: Task<Void, Never>?
-    /// Screenshot demo notes stay in memory and are never written over a real notebook.
-    @ObservationIgnored private var screenshotDemo = false
+    /// Screenshot demo notes stay in memory and are never written over a real notebook. Demo mode also writes no
+    /// drafts, no family copy and no widget snapshot. It exists only in Debug builds (ScreenshotSeed).
+    @ObservationIgnored private(set) var screenshotDemo = false
 
     static let lastExportKey = "lastFamilyExport"
     static let keepExplainedKey = "keepExplained"
@@ -81,6 +89,8 @@ final class NotebookStore {
         self.fileURL = fileURL ?? support.appendingPathComponent("Notebook/notebook.json")
         self.defaults = defaults
         load()
+        // Booklet and backup files from an earlier run never linger.
+        ExportFiles.sweep()
         if ScreenshotSeed.isEnabled {
             screenshotDemo = true
             notebook = Notebook()
@@ -293,7 +303,11 @@ final class NotebookStore {
             let answerIDs = notebook.notes.filter { $0.replyTo == id }.map { "edit." + $0.id.uuidString }
             sealDrafts(["answer." + id.uuidString] + answerIDs)
         }
-        if saved { markSaved() }
+        if saved {
+            markSaved()
+            // A note changed to Only me must leave the widget's snapshot at once.
+            WidgetBridge.publish(from: self)
+        }
         return saved
     }
 
@@ -321,10 +335,12 @@ final class NotebookStore {
         for answer in notebook.notes where answer.replyTo == id { ids.insert(answer.id) }
         pendingDeleteIDs = ids
         pendingDeleteMessage = Copy.Notes.deleted
+        Self.announce(Copy.Notes.deletedAnnouncement)
         if let returnedID, ids.contains(returnedID) { self.returnedID = nil }
+        WidgetBridge.publish(from: self)
         pendingDeleteTask?.cancel()
         pendingDeleteTask = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(5))
+            try? await Task.sleep(for: Self.undoWindow)
             guard !Task.isCancelled else { return }
             self?.commitPendingDelete()
         }
@@ -339,6 +355,7 @@ final class NotebookStore {
         pendingDeleteMessage = nil
         scheduleExport()
         showToday()
+        WidgetBridge.publish(from: self)
     }
 
     /// Writes the pending deletion to disk. Called when the undo window ends or the app leaves the screen.
@@ -366,8 +383,14 @@ final class NotebookStore {
         saveError = nil
     }
 
+    /// Tells VoiceOver about a change it would not otherwise read, such as an Undo banner appearing.
+    static func announce(_ text: String) {
+        UIAccessibility.post(notification: .announcement, argument: text)
+    }
+
     func markSaved() {
         savedBanner = true
+        Self.announce(Copy.Home.saved)
         savedBannerTask?.cancel()
         savedBannerTask = Task { [weak self] in
             try? await Task.sleep(for: .seconds(2.4))
@@ -532,6 +555,7 @@ final class NotebookStore {
         savedBanner = false
         if appLockEnabled { appLocked = true }
         discardedDraft = nil
+        restoredDraft = nil
         discardedDraftTask?.cancel()
         WidgetBridge.publish(from: self)
     }
@@ -624,6 +648,10 @@ final class NotebookStore {
         var text: String?
         var title: String?
         var sealed: Data?
+        /// The date the note will be filed under, when the writer chose one (a backdated or scanned page).
+        var createdAt: Date?
+        /// When the draft was last kept, for the "Continue your unfinished note" line on Today.
+        var keptAt: Date?
     }
 
     enum DraftState {
@@ -638,6 +666,7 @@ final class NotebookStore {
     }
 
     private func writeDrafts(_ drafts: [String: Draft]) {
+        guard !screenshotDemo else { return }
         if drafts.isEmpty {
             try? FileManager.default.removeItem(at: draftsURL)
             return
@@ -658,32 +687,51 @@ final class NotebookStore {
         return .ready(audience: draft.audience, text: split.parts.first?.text ?? "", title: split.title ?? "")
     }
 
+    /// The date a kept draft will be filed under, if the writer chose one.
+    func draftDate(_ key: String) -> Date? { readDrafts()[key]?.createdAt }
+
+    /// What Today may say about the unfinished new note, without its text: when it was last kept, its length, and
+    /// whether it is private. Nil when there is no such draft.
+    func newDraftSummary() -> (keptAt: Date?, words: Int?, isPrivate: Bool)? {
+        guard let draft = readDrafts()["new"] else { return nil }
+        if draft.sealed != nil || draft.audience == .private {
+            return (draft.keptAt, nil, true)
+        }
+        let words = (draft.text ?? "").split { $0.isWhitespace || $0.isNewline }.count
+        return (draft.keptAt, words, false)
+    }
+
     /// True when a private draft could be kept on disk now (a private-note key exists on this phone).
     var canSealDrafts: Bool { sealerForReading() != nil }
 
     /// Keeps the draft for `key` shortly after the last change. Blank text clears it. `mustSeal` is true when the
     /// text came from, or answers, a note that is private on disk, whatever the audience picker says now.
-    func keepDraft(_ key: String, audience: Audience, text: String, title: String, mustSeal: Bool = false) {
+    func keepDraft(
+        _ key: String, audience: Audience, text: String, title: String, mustSeal: Bool = false, createdAt: Date? = nil
+    ) {
         draftTasks[key]?.cancel()
         draftTasks[key] = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(600))
             guard !Task.isCancelled else { return }
-            self?.storeDraft(key, audience: audience, text: text, title: title, mustSeal: mustSeal)
+            self?.storeDraft(key, audience: audience, text: text, title: title, mustSeal: mustSeal, createdAt: createdAt)
         }
     }
 
     /// Writes the draft at once, for example when the app is leaving the screen.
-    func storeDraft(_ key: String, audience: Audience, text: String, title: String, mustSeal: Bool = false) {
+    func storeDraft(
+        _ key: String, audience: Audience, text: String, title: String, mustSeal: Bool = false, createdAt: Date? = nil
+    ) {
         draftTasks[key]?.cancel()
         draftTasks[key] = nil
         var drafts = readDrafts()
+        let now = Date()
         if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             drafts[key] = nil
         } else if audience == .forThem && !mustSeal {
-            drafts[key] = Draft(audience: .forThem, text: text, title: Note.cleanTitle(title))
+            drafts[key] = Draft(audience: .forThem, text: text, title: Note.cleanTitle(title), createdAt: createdAt, keptAt: now)
         } else if let sealer = sealerForReading(),
                   let sealed = try? sealer.seal(Self.openedForm(title: title, parts: [NotePart(text: text)])) {
-            drafts[key] = Draft(audience: audience, sealed: sealed)
+            drafts[key] = Draft(audience: audience, sealed: sealed, createdAt: createdAt, keptAt: now)
         } else {
             // No key yet: never write private text in the clear. Drop any older version of this draft.
             drafts[key] = nil
@@ -704,7 +752,7 @@ final class NotebookStore {
             let text = draft.text ?? ""
             if let sealer = sealerForReading(),
                let sealed = try? sealer.seal(Self.openedForm(title: draft.title, parts: [NotePart(text: text)])) {
-                drafts[key] = Draft(audience: .private, sealed: sealed)
+                drafts[key] = Draft(audience: .private, sealed: sealed, createdAt: draft.createdAt, keptAt: draft.keptAt)
             } else {
                 drafts[key] = nil
             }
@@ -748,7 +796,7 @@ final class NotebookStore {
     }
 
     private func runCopy() async {
-        guard loadError == nil, let id = notebook.notebookID else { return }
+        guard loadError == nil, !screenshotDemo, let id = notebook.notebookID else { return }
         if iCloudNames == nil {
             // iOS needs the container opened (off the main thread) before it can be listed.
             if await copier.openContainer() {
@@ -784,8 +832,9 @@ final class NotebookStore {
 
     // MARK: Discard undo, annual check-in, first-note lock offer
 
-    /// Holds a discarded unsaved draft in memory. Private text is sealed when a key exists; otherwise it stays
-    /// in memory only, never written to disk in the clear.
+    /// Holds a discarded unsaved draft in memory, for Undo discard. It never touches the disk, so private text is
+    /// never written in the clear; it is dropped when the window ends or the app leaves the screen. Edits of saved
+    /// notes are not held: their Cancel asks first, and the saved note is unchanged.
     func holdDiscardedDraft(
         key: String,
         audience: Audience,
@@ -796,57 +845,46 @@ final class NotebookStore {
     ) {
         discardedDraftTask?.cancel()
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else {
+        guard !trimmed.isEmpty, !key.hasPrefix("edit.") else {
             discardedDraft = nil
             return
         }
-        if audience == .forThem && !mustSeal {
-            discardedDraft = DiscardedDraft(
-                key: key,
-                audience: .forThem,
-                text: text,
-                title: Note.cleanTitle(title),
-                createdAt: createdAt
-            )
-        } else if let sealer = sealerForReading(),
-                  let sealed = try? sealer.seal(Self.openedForm(title: title, parts: [NotePart(text: text)])) {
-            discardedDraft = DiscardedDraft(key: key, audience: audience, sealed: sealed, createdAt: createdAt)
-        } else {
-            discardedDraft = DiscardedDraft(
-                key: key,
-                audience: audience,
-                text: text,
-                title: Note.cleanTitle(title),
-                createdAt: createdAt
-            )
-        }
+        discardedDraft = DiscardedDraft(
+            key: key,
+            audience: mustSeal ? .private : audience,
+            text: text,
+            title: Note.cleanTitle(title),
+            createdAt: createdAt
+        )
+        Self.announce(Copy.Home.discardedAnnouncement)
         discardedDraftTask = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(8))
+            try? await Task.sleep(for: Self.undoWindow)
             guard !Task.isCancelled else { return }
             self?.discardedDraft = nil
         }
     }
 
+    /// Brings the discarded writing back: the reopened sheet takes it from memory with its text, title, audience
+    /// and chosen date.
     func undoDiscard() {
         discardedDraftTask?.cancel()
         discardedDraftTask = nil
         guard let held = discardedDraft else { return }
         discardedDraft = nil
-        if let sealed = held.sealed {
-            var drafts = readDrafts()
-            drafts[held.key] = Draft(audience: held.audience, sealed: sealed)
-            writeDrafts(drafts)
-        } else if let text = held.text {
-            storeDraft(held.key, audience: held.audience, text: text, title: held.title ?? "", mustSeal: held.isPrivate)
-        }
+        restoredDraft = held
         if held.key == "new" {
             reopenDiscardedWrite = true
         } else if held.key.hasPrefix("answer.") {
             let idText = String(held.key.dropFirst("answer.".count))
             reopenDiscardedAnswerID = UUID(uuidString: idText)
-        } else if held.key.hasPrefix("edit.") {
-            reopenDiscardedWrite = false
         }
+    }
+
+    /// The writing Undo discard brought back for this sheet, once.
+    func takeRestoredDraft(for key: String) -> DiscardedDraft? {
+        guard let held = restoredDraft, held.key == key else { return nil }
+        restoredDraft = nil
+        return held
     }
 
     func consumeReopenDiscardedWrite() {

@@ -10,6 +10,8 @@ enum WidgetBridge {
 
     @MainActor
     static func publish(from store: NotebookStore) {
+        // Demo notes for screenshots never reach the widget.
+        guard !store.screenshotDemo else { return }
         let returned = store.returned
         let snapshot = WidgetContent.snapshot(
             returned: returned,

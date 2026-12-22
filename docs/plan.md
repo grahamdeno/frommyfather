@@ -85,9 +85,16 @@ The full deck is `App/Copy.swift`. Key strings:
 | Discard | Discard this note? / Discard this answer? / Discard your changes? |
 | Return more, once | Notes marked Return more come back more often. |
 | App lock | From My Father is locked. / Unlock / Lock with Face ID / The lock is on. / Turn off the lock |
-| Settings | Settings / App lock / Your name on the notes / Backup and export / Save Backup ZIP |
+| Settings | Settings (a word in each tab's bar) / App lock / Your name on the notes / Backup and export / Save Backup ZIP |
 | Year check-in | [year] is complete. Read it as they will, or save a backup copy for your papers. |
-| Discard undo | Note discarded / Undo discard |
+| Discard undo | Note discarded / Undo discard (ten seconds) |
+| Unfinished note | Continue your unfinished note. Last written [today, 9:14 PM] · [N] words / Only me · last written [when] |
+| Delete | Delete this note? You can undo it for ten seconds. / Note deleted / Undo |
+| Notes filters | All / Returning / Answered / Only me. Empty search: No notes match. |
+| Book | Print or Save Book PDF, then Print / Save PDF |
+| Scan crop | Crop to entry / Whole page / Rotate / Read text |
+| Camera refused | From My Father needs the camera to photograph a journal page. You can turn the camera on in the Settings app. / Open Settings |
+| Lock Screen widget | A note came back. |
 | Legacy Contact | ...Access lasts three years once Apple approves it, so tell that person to save the folder somewhere of their own. |
 | Copy failed | The last copy failed [when]. Your notes are safe in the app. Tap Copy now to try again. |
 
@@ -104,6 +111,7 @@ The full deck is `App/Copy.swift`. Key strings:
 
 | Date | Decision | Why |
 |---|---|---|
+| 21 Dec 2026 | Epic 5 joins 1.0: iPhone only; Delete asks first with a ten-second Undo; the Lock Screen widget shows no note text; a note moved to another day is filed at noon and otherwise keeps its time; the 19 Dec design relaxations stand, except that Settings is a word and every colour pair meets AA | Independent review of PRs 6 and 7; Graham approved the recommendations |
 | 19 Dec 2026 | Phase 2: Settings gear for App lock, name, and backup; Home Screen and Lock Screen widget; iPad and Designed for iPad; backup ZIP and yearly check-in; Notes year jump and swipe actions; discard undo; Face ID offered after the first saved note, not on Welcome | Approved Phase 2 of 19 Dec 2026 |
 | 19 Dec 2026 | Approved mockups: native tab bar, clearer Today and writing sheet, Notes search and filters, Family status card and booklet PDF, handwritten-journal scan with on-device text reading, backdated creation dates, private unlock always asks for Face ID or the passcode | Approved mockups of 19 Dec 2026 |
 | 12 Dec 2026 | Story 3.9, an app lock, joins 1.0: a setting off for new people, offered on Welcome; one Face ID opens the app and private notes; relocks on leaving | Graham's request, 12 Dec 2026 |

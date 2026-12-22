@@ -7,6 +7,7 @@ struct MainView: View {
     @Environment(NotebookStore.self) private var store
     @Environment(\.scenePhase) private var phase
     @State private var place: Place = .today
+    @ScaledMetric(relativeTo: .body) private var bannerClearance: CGFloat = 64
 
     var body: some View {
         TabView(selection: $place) {
@@ -33,10 +34,17 @@ struct MainView: View {
             }
         }
         .overlay(alignment: .bottom) {
+            // Clear of the tab bar at every text size.
             VStack(spacing: 8) {
                 DiscardUndoBanner()
                 DeleteUndoBanner()
             }
+            .padding(.bottom, bannerClearance)
+        }
+        // The app lock closes any print or share sheet, which UIKit shows above every cover.
+        .onChange(of: store.appLocked) { _, locked in if locked { BookPrint.closeAll() } }
+        .onChange(of: phase) { _, now in
+            if now != .active, store.appLockEnabled { BookPrint.closeAll() }
         }
     }
 }
@@ -127,7 +135,7 @@ struct HomeView: View {
             if store.savedBanner {
                 Text(Copy.Home.saved)
                     .font(Theme.label.weight(.semibold))
-                    .foregroundStyle(Theme.accent)
+                    .foregroundStyle(Theme.ink)
                     .padding(.horizontal, 10)
                     .padding(.vertical, 6)
                     .background(Theme.slate, in: Capsule())
@@ -147,6 +155,14 @@ struct HomeView: View {
         }
     }
 
+    /// Facts about the unfinished note, never its text: when it was started, its length, or that it is private.
+    private var draftLine: String? {
+        guard let summary = store.newDraftSummary() else { return nil }
+        let when = summary.keptAt.map { Dates.draftWhen($0) }
+        if summary.isPrivate { return Copy.Home.privateDraftLine(when) }
+        return Copy.Home.draftLine(when, words: summary.words ?? 0)
+    }
+
     private var writeBlock: some View {
         VStack(alignment: .leading, spacing: 12) {
             FilledButton(title: Copy.Home.writeNew, systemImage: "pencil") { writing = true }
@@ -158,9 +174,11 @@ struct HomeView: View {
                             Text(Copy.Home.continueDraft)
                                 .font(Theme.action)
                                 .foregroundStyle(Theme.ink)
-                            Text(Copy.Home.continueDraftHint)
-                                .font(Theme.label)
-                                .foregroundStyle(Theme.muted)
+                            if let line = draftLine {
+                                Text(line)
+                                    .font(Theme.label)
+                                    .foregroundStyle(Theme.muted)
+                            }
                         }
                         Spacer()
                         Image(systemName: "chevron.right")
@@ -218,8 +236,14 @@ struct ReturnedNote: View {
     @State private var shownID: UUID?
     @State private var page = 0
 
+    /// Same-day notes from earlier years, with the day's chosen note always first, so page 1 is the note that came
+    /// back and unlocking never changes what is shown first.
     private var anniversaryNotes: [Note] {
-        store.anniversaryNotes()
+        let notes = store.anniversaryNotes()
+        guard let chosen = store.returned, notes.contains(where: { $0.id == chosen.id }) else {
+            return store.returned == nil ? notes : []
+        }
+        return [chosen] + notes.filter { $0.id != chosen.id }
     }
 
     private var displayed: Note? {
@@ -380,7 +404,10 @@ struct AnnualCheckInBanner: View {
                 .font(Theme.reading)
                 .foregroundStyle(Theme.ink)
             ActionRow {
-                WordButton(title: Copy.Family.preview, prominent: true, action: goToFamily)
+                WordButton(title: Copy.Family.preview, prominent: true) {
+                    store.familyPreviewRequested = true
+                    goToFamily()
+                }
                 WordButton(title: Copy.Settings.saveBackup) {
                     _ = BackupShare.present(notebook: store.notebookForExport)
                 }
@@ -431,7 +458,6 @@ struct DiscardUndoBanner: View {
             .padding(.vertical, 8)
             .background(Theme.ink, in: Capsule())
             .padding(.horizontal, 20)
-            .padding(.bottom, 8)
             .transition(.move(edge: .bottom).combined(with: .opacity))
         }
     }
@@ -457,7 +483,6 @@ struct DeleteUndoBanner: View {
             .padding(.vertical, 8)
             .background(Theme.ink, in: Capsule())
             .padding(.horizontal, 20)
-            .padding(.bottom, 56)
             .transition(.move(edge: .bottom).combined(with: .opacity))
         }
     }

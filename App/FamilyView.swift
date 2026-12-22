@@ -8,7 +8,7 @@ struct FamilyView: View {
     @State private var copying = false
     @State private var previewURL: URL?
     @State private var previewURLs: [URL] = []
-    @State private var bookURL: URL?
+    @State private var choosingBook = false
     @State private var settingsOpen = false
     @Environment(\.scenePhase) private var phase
 
@@ -79,6 +79,19 @@ struct FamilyView: View {
         .settingsToolbar(isPresented: $settingsOpen)
         .quickLookPreview($previewURL, in: previewURLs)
         .onAppear { removePreviewFiles() }
+        .confirmationDialog(Copy.Family.printBook, isPresented: $choosingBook, titleVisibility: .visible) {
+            Button(Copy.Family.printChoice) { makeBook(printing: true) }
+            Button(Copy.Family.savePDFChoice) { makeBook(printing: false) }
+            Button(Copy.Write.cancel, role: .cancel) {}
+        }
+        // Settings and the yearly check-in ask Family to open the preview itself.
+        .onChange(of: store.familyPreviewRequested, initial: true) { _, requested in
+            if requested {
+                store.familyPreviewRequested = false
+                // Wait for the Settings sheet to finish closing before the preview opens.
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { openPreview() }
+            }
+        }
         .onChange(of: phase) { _, now in
             guard now != .active else { return }
             if store.appLockEnabled, previewURL != nil {
@@ -89,6 +102,7 @@ struct FamilyView: View {
         .onChange(of: store.appLocked) { _, locked in
             if locked {
                 previewURL = nil
+                choosingBook = false
                 removePreviewFiles()
             }
         }
@@ -107,7 +121,7 @@ struct FamilyView: View {
                     .textCase(.uppercase)
                 HStack(alignment: .top, spacing: 8) {
                     Image(systemName: statusIsProblem ? "exclamationmark.circle" : "checkmark.circle.fill")
-                        .foregroundStyle(statusIsProblem ? Theme.ink : Color.green)
+                        .foregroundStyle(Theme.ink)
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 4) {
                         Text(store.lastExport?.place == .iCloudDrive && store.lastExport?.problem == nil
@@ -125,7 +139,7 @@ struct FamilyView: View {
                 }
                 SoftButton(title: Copy.Family.preview, action: openPreview)
                     .accessibilityHint(Copy.Family.previewHint)
-                FilledButton(title: Copy.Family.printBook, systemImage: "printer", action: makeBook)
+                FilledButton(title: Copy.Family.printBook, systemImage: "printer") { choosingBook = true }
                     .accessibilityHint(Copy.Family.printBookHint)
                 BackupButton()
             }
@@ -215,10 +229,12 @@ struct FamilyView: View {
         previewURL = urls.first
     }
 
-    private func makeBook() {
+    private func makeBook(printing: Bool) {
         guard let url = BookPDF.writeTemporary(notebook: store.notebookForExport) else { return }
-        bookURL = url
-        BookPrint.printOrShare(url: url)
+        // Start once the confirmation dialog has finished closing, so the sheet has a screen to appear on.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
+            if printing { BookPrint.print(url: url) } else { BookPrint.share(url) }
+        }
     }
 
     private func removePreviewFiles() {

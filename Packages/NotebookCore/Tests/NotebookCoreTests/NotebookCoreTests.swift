@@ -105,10 +105,10 @@ final class NotebookCoreTests: XCTestCase {
             note("first", date(2026, 1, 1)),
             note("next year", date(2027, 1, 1))
         ]
-        let files = FamilyExport.files(for: Notebook(notes: notes, familyName: "Graham"), fallbackTimeZone: calendar.timeZone)
+        let files = FamilyExport.files(for: Notebook(notes: notes, familyName: "Alex"), fallbackTimeZone: calendar.timeZone)
         XCTAssertEqual(Set(files.keys), ["Read this first.txt", "Notes 2026.txt", "Notes 2027.txt"])
         let y2026 = files["Notes 2026.txt"]!
-        XCTAssertTrue(y2026.hasPrefix("Graham, notes kept in 2026"))
+        XCTAssertTrue(y2026.hasPrefix("Alex, notes kept in 2026"))
         XCTAssertLessThan(y2026.range(of: "first")!.lowerBound, y2026.range(of: "second")!.lowerBound)
     }
 
@@ -450,7 +450,7 @@ final class NotebookCoreTests: XCTestCase {
         let sealed = try Sealer(keyData: key).seal([NotePart(label: "Where did you go wrong today?", text: "Short with the kids.")])
         let id = UUID(), notebookID = UUID()
         let json = """
-        {"familyName":"Graham","keyFingerprint":"\(Sealer.fingerprint(of: key))","notebookID":"\(notebookID.uuidString)","schemaVersion":1,
+        {"familyName":"Alex","keyFingerprint":"\(Sealer.fingerprint(of: key))","notebookID":"\(notebookID.uuidString)","schemaVersion":1,
          "notes":[
           {"id":"\(UUID().uuidString)","createdAt":"2026-12-09T13:00:00Z","kind":"morning","audience":"forThem","timeZoneID":"America/New_York",
            "parts":[{"label":"What is ahead of you today, and how do you mean to meet it?","text":"Work."}]},
@@ -593,12 +593,12 @@ final class NotebookCoreTests: XCTestCase {
         original.title = "On staying"
         var answer = note("Better at it now.", date(2026, 9, 1))
         answer.replyTo = original.id
-        let booklet = Booklet.document(for: Notebook(notes: [leaky, original, answer], familyName: "Graham"), fallbackTimeZone: calendar.timeZone)
+        let booklet = Booklet.document(for: Notebook(notes: [leaky, original, answer], familyName: "Alex"), fallbackTimeZone: calendar.timeZone)
         let dumped = booklet.preface + booklet.years.flatMap { year in
             [year.heading] + year.entries.flatMap { [$0.body, $0.title ?? ""] + $0.answers.map(\.text) }
         }.joined()
         XCTAssertFalse(dumped.contains("PRIVATE-MARKER"))
-        XCTAssertTrue(booklet.preface.contains("These are notes written by Graham"))
+        XCTAssertTrue(booklet.preface.contains("These are notes written by Alex"))
         XCTAssertEqual(booklet.years.map(\.year), [2025])
         XCTAssertEqual(booklet.years.first?.entries.first?.title, "On staying")
         XCTAssertEqual(booklet.years.first?.entries.first?.answers.first?.text, "Better at it now.")
@@ -680,5 +680,56 @@ final class NotebookCoreTests: XCTestCase {
         ]
         XCTAssertEqual(NoteYears.years(in: notes, calendar: calendar), [2026, 2025, 2024])
         XCTAssertEqual(NoteYears.years(in: [note("only", date(2026, 2, 2))], calendar: calendar), [2026])
+    }
+
+    // MARK: Dates (story 5.9)
+
+    func testMovedDayIsFiledAtNoon() {
+        let now = date(2026, 12, 21, 22)
+        let filed = Note.noonCreationDate(on: date(2015, 6, 3, 23), now: now, calendar: calendar)
+        let parts = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: filed)
+        XCTAssertEqual([parts.year, parts.month, parts.day, parts.hour, parts.minute], [2015, 6, 3, 12, 0])
+    }
+
+    func testNoonTodayNeverGoesPastNow() {
+        let now = date(2026, 12, 21, 9)
+        XCTAssertEqual(Note.noonCreationDate(on: now, now: now, calendar: calendar), Note.wholeSecond(now))
+    }
+
+    func testDatesBefore1900AreRefused() {
+        let old = Date(timeIntervalSince1970: -3_000_000_000)
+        XCTAssertEqual(Note.clampedCreationDate(old, now: date(2026, 12, 21)), Note.earliestCreationDate)
+        XCTAssertEqual(Calendar(identifier: .gregorian).component(.year, from: Note.earliestCreationDate.addingTimeInterval(86_400)), 1900)
+    }
+
+    // MARK: Booklet (story 5.4)
+
+    func testBookletKeepsAVeryLongNoteWhole() {
+        let paragraph = String(repeating: "A long line of thinking that runs on. ", count: 40)
+        let long = (1...40).map { "Part \($0). " + paragraph }.joined(separator: "\n\n")
+        let entry = note(long + " THE-LAST-WORDS", date(2025, 5, 2))
+        let booklet = Booklet.document(for: Notebook(notes: [entry], familyName: "Alex"), fallbackTimeZone: calendar.timeZone)
+        let body = booklet.years.first?.entries.first?.body ?? ""
+        XCTAssertGreaterThan(body.count, 50_000)
+        XCTAssertTrue(body.hasSuffix("THE-LAST-WORDS"))
+        XCTAssertTrue(body.contains("Part 40."))
+    }
+
+    // MARK: Widget (story 5.7)
+
+    func testLockScreenLineNeverHoldsNoteText() {
+        let shared = note("THE-NOTE-TEXT", date(2025, 5, 2))
+        let snapshot = WidgetContent.snapshot(returned: shared, parts: shared.parts, title: nil, appLockEnabled: false, dateLine: "2 May 2025")
+        XCTAssertEqual(snapshot.kind, .note)
+        XCTAssertFalse(snapshot.lockScreenLine.contains("THE-NOTE-TEXT"))
+        XCTAssertFalse(snapshot.lockScreenLine.contains("2025"))
+        XCTAssertEqual(snapshot.lockScreenLine, "A note came back.")
+    }
+
+    func testPrivateReturnedNoteShowsNoDate() {
+        let secret = note("", date(2025, 5, 2), audience: .private)
+        let snapshot = WidgetContent.snapshot(returned: secret, parts: nil, title: nil, appLockEnabled: false, dateLine: "2 May 2025")
+        XCTAssertEqual(snapshot.kind, .privateReturned)
+        XCTAssertEqual(snapshot.dateLine, "")
     }
 }

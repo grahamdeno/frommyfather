@@ -5,10 +5,12 @@ import SwiftUI
 struct NotesListView: View {
     @Environment(NotebookStore.self) private var store
     @State private var query = ""
+    private var isSearching: Bool { !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || filter != .all }
     @State private var filter: Filter = .all
     @State private var detailID: UUID?
     @State private var answering: Note?
     @State private var settingsOpen = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     enum Filter: String, CaseIterable, Identifiable {
         case all, kept, answered, privateOnly
@@ -102,7 +104,7 @@ struct NotesListView: View {
                     .listRowBackground(Theme.ground)
                 }
                 if filtered.isEmpty {
-                    Text(Copy.Notes.empty).font(Theme.reading).foregroundStyle(Theme.muted).padding(.top, 12)
+                    Text(isSearching ? Copy.Notes.noMatch : Copy.Notes.empty).font(Theme.reading).foregroundStyle(Theme.muted).padding(.top, 12)
                         .listRowInsets(EdgeInsets())
                         .listRowSeparator(.hidden)
                         .listRowBackground(Theme.ground)
@@ -149,7 +151,9 @@ struct NotesListView: View {
                             }
                         }
                         .accessibilityAction(named: Copy.Home.writeBack) { answering = note }
-                        .accessibilityAction(named: Copy.Home.returnMore) { store.toggleKeep(note.id) }
+                        .accessibilityAction(named: note.isKept ? Copy.Home.stopReturning : Copy.Home.returnMore) {
+                            store.toggleKeep(note.id)
+                        }
                         .listRowInsets(EdgeInsets())
                         .listRowSeparator(.hidden)
                         .listRowBackground(Theme.ground)
@@ -187,7 +191,11 @@ struct NotesListView: View {
             HStack(spacing: 8) {
                 ForEach(years, id: \.self) { year in
                     Button {
-                        withAnimation { proxy.scrollTo(year, anchor: .top) }
+                        if reduceMotion {
+                            proxy.scrollTo(year, anchor: .top)
+                        } else {
+                            withAnimation { proxy.scrollTo(year, anchor: .top) }
+                        }
                     } label: {
                         Text(String(year))
                             .font(Theme.label.weight(.semibold))
@@ -236,7 +244,7 @@ struct NoteRow: View {
     private var meta: String {
         var bits = [showsDate ? Dates.long(note.createdAt) : note.createdAt.formatted(date: .omitted, time: .shortened)]
         if note.audience == .private { bits.append(Copy.Write.privateLabel) }
-        if note.isKept { bits.append(Copy.Home.kept) }
+        if note.isKept { bits.append(Copy.Home.returning) }
         return bits.joined(separator: " · ")
     }
 
@@ -273,6 +281,7 @@ struct NoteDetailView: View {
     let noteID: UUID
     @State private var editing = false
     @State private var answering = false
+    @State private var confirmDelete = false
 
     private var note: Note? { store.visibleNotes.first { $0.id == noteID } }
 
@@ -304,7 +313,11 @@ struct NoteDetailView: View {
                     if store.parts(of: note) != nil {
                         ActionRow {
                             FilledButton(title: Copy.Home.writeBack, systemImage: "arrowshape.turn.up.left") { answering = true }
-                            SoftButton(title: Copy.Home.returnMore, systemImage: "bookmark") { store.toggleKeep(note.id) }
+                            SoftButton(
+                                title: note.isKept ? Copy.Home.returning : Copy.Home.returnMore,
+                                systemImage: note.isKept ? "bookmark.fill" : "bookmark"
+                            ) { store.toggleKeep(note.id) }
+                            .accessibilityAddTraits(note.isKept ? [.isSelected] : [])
                             WordButton(title: Copy.Notes.edit) { editing = true }
                         }
                         if store.keepTip, note.isKept {
@@ -312,9 +325,7 @@ struct NoteDetailView: View {
                         }
                     }
                     if store.parts(of: note) != nil || store.privateUnlocked {
-                        WordButton(title: Copy.Notes.delete, destructive: true) {
-                            if store.delete(noteID) { dismiss() }
-                        }
+                        WordButton(title: Copy.Notes.delete, destructive: true) { confirmDelete = true }
                         .padding(.top, 8)
                     }
                     if let error = store.saveError {
@@ -338,6 +349,18 @@ struct NoteDetailView: View {
             if let note { AnswerView(original: note) }
         }
         .onAppear { store.clearSaveError() }
+        // Delete asks first; Undo then stays on screen for ten seconds.
+        .confirmationDialog(
+            (note.map { store.answers(to: $0).isEmpty } ?? true) ? Copy.Notes.deleteConfirm : Copy.Notes.deleteWithAnswers,
+            isPresented: $confirmDelete,
+            titleVisibility: .visible
+        ) {
+            Button(Copy.Notes.delete, role: .destructive) {
+                if store.delete(noteID) { dismiss() }
+            }
+            Button(Copy.Write.cancel, role: .cancel) {}
+        }
+        .onChange(of: store.appLocked) { _, locked in if locked { confirmDelete = false } }
         .accessibilityIdentifier("note-detail")
     }
 }
