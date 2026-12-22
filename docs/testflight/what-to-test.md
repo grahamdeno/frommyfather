@@ -53,11 +53,11 @@ Report: anything that looked wrong, any step that took more than one try, and wh
 
 ## Build 8 (fixes after the review of PRs 6 and 7)
 
-36. Start a note, close the app from the app switcher, open it: Today says "Continue your unfinished note" with when it was started and how many words. For an Only me note it says "Only me" and never shows the text.
+36. Start a note, close the app from the app switcher, open it: Today says "Continue your unfinished note" with when it was last written and how many words. For an Only me note it says "Only me" and never shows the text.
 37. Scan a page, and on the crop screen go to the home screen: the app switcher shows a blank page. With the lock on, come back: the crop screen is gone and nothing of the photo shows.
 38. On the crop screen, Whole page selects the full photo; with VoiceOver, swipe up and down on a corner to move it.
 39. Turn the camera off for From My Father in Settings, then tap Scan page, Take a photo: the app explains and offers Open Settings.
-40. Write a note longer than three pages, then Family, Print or Save Book PDF, Save PDF: the whole note is in the PDF.
+40. Write a note longer than three pages, then Family, Print or Save Book PDF, Save PDF: the share sheet opens and the whole note is in the PDF; compare the last words on each page with the next page's first words. Try Print too.
 41. Open a note, Delete: it asks first. After deleting, Undo shows for ten seconds above the tab bar, and VoiceOver announces it.
 42. Discard a new note with a changed date, then Undo discard: the text and the chosen date come back.
 43. Open an old note, open its date, tap Done without changing the day, Save: its time is unchanged. Move it to another day: it shows 12:00 PM.
@@ -65,3 +65,5 @@ Report: anything that looked wrong, any step that took more than one try, and wh
 45. Settings is a word at the top of Today, Notes and Family. In Settings, Read it as they will opens the files.
 46. Notes filters read All, Returning, Answered, Only me. A search with no results says "No notes match."
 47. Save Backup ZIP, close the share sheet, then turn the lock on and leave the app with a share sheet open: it closes.
+48. Write back to a note from Notes, Discard, then Undo discard: the answer sheet comes back with the text.
+49. Lock on: Save Backup ZIP to Files completes. Note: with the lock on, leaving the app closes any share or print sheet.

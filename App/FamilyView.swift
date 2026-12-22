@@ -88,7 +88,8 @@ struct FamilyView: View {
         .onChange(of: store.familyPreviewRequested, initial: true) { _, requested in
             if requested {
                 store.familyPreviewRequested = false
-                openPreview()
+                // Wait for the Settings sheet to finish closing before the preview opens.
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { openPreview() }
             }
         }
         .onChange(of: phase) { _, now in
@@ -230,7 +231,10 @@ struct FamilyView: View {
 
     private func makeBook(printing: Bool) {
         guard let url = BookPDF.writeTemporary(notebook: store.notebookForExport) else { return }
-        if printing { BookPrint.print(url: url) } else { BookPrint.share(url) }
+        // Start once the confirmation dialog has finished closing, so the sheet has a screen to appear on.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
+            if printing { BookPrint.print(url: url) } else { BookPrint.share(url) }
+        }
     }
 
     private func removePreviewFiles() {

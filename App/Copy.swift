@@ -40,10 +40,10 @@ enum Copy {
         static let continueDraft = "Continue your unfinished note"
         static func draftLine(_ when: String?, words: Int) -> String {
             let length = words == 1 ? "1 word" : "\(words) words"
-            return when.map { "Started \($0) · \(length)" } ?? length
+            return when.map { "Last written \($0) · \(length)" } ?? length
         }
         static func privateDraftLine(_ when: String?) -> String {
-            when.map { "Only me · started \($0)" } ?? "Only me"
+            when.map { "Only me · last written \($0)" } ?? "Only me"
         }
         static func anniversaryPage(_ index: Int, of total: Int) -> String { "\(index) of \(total)" }
         static let earlierAnniversary = "Earlier year"

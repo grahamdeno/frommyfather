@@ -39,8 +39,10 @@ enum BookPDF {
                     // A fresh page that still fits nothing would loop forever: take the rest on this page.
                     let length = fit.length > 0 ? fit.length : total - start
                     let piece = attributed.attributedSubstring(from: NSRange(location: start, length: length))
+                    // Two spare lines of height, so if UIKit breaks a line differently from Core Text the extra line
+                    // lands in the bottom margin instead of being dropped.
                     piece.draw(
-                        with: CGRect(x: inset + indent, y: cursor, width: width, height: available),
+                        with: CGRect(x: inset + indent, y: cursor, width: width, height: available + font.lineHeight * 2),
                         options: [.usesLineFragmentOrigin, .usesFontLeading],
                         context: nil
                     )

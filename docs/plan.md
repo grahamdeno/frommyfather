@@ -88,7 +88,7 @@ The full deck is `App/Copy.swift`. Key strings:
 | Settings | Settings (a word in each tab's bar) / App lock / Your name on the notes / Backup and export / Save Backup ZIP |
 | Year check-in | [year] is complete. Read it as they will, or save a backup copy for your papers. |
 | Discard undo | Note discarded / Undo discard (ten seconds) |
-| Unfinished note | Continue your unfinished note. Started [today, 9:14 PM] · [N] words / Only me · started [when] |
+| Unfinished note | Continue your unfinished note. Last written [today, 9:14 PM] · [N] words / Only me · last written [when] |
 | Delete | Delete this note? You can undo it for ten seconds. / Note deleted / Undo |
 | Notes filters | All / Returning / Answered / Only me. Empty search: No notes match. |
 | Book | Print or Save Book PDF, then Print / Save PDF |
