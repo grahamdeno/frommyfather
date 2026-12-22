@@ -103,9 +103,24 @@ public struct Note: Codable, Identifiable, Equatable, Sendable {
         Date(timeIntervalSince1970: date.timeIntervalSince1970.rounded(.down))
     }
 
-    /// A creation date the writer chose: never later than `now`, kept to the whole second.
+    /// The earliest date a note can be filed under: 1 January 1900, 00:00 UTC. Earlier years would make yearly file
+    /// names the family copy doesn't recognise.
+    public static let earliestCreationDate = Date(timeIntervalSince1970: -2_208_988_800)
+
+    /// A creation date the writer chose: never later than `now`, never before 1900, kept to the whole second.
     public static func clampedCreationDate(_ date: Date, now: Date = Date()) -> Date {
-        wholeSecond(min(date, now))
+        wholeSecond(max(earliestCreationDate, min(date, now)))
+    }
+
+    /// The date for a note moved to, or scanned under, another day: 12:00 on that day, never later than `now` and
+    /// never before 1900. A fixed noon, so a page written years ago is not stamped with tonight's clock time.
+    public static func noonCreationDate(on day: Date, now: Date = Date(), calendar: Calendar = .current) -> Date {
+        var parts = calendar.dateComponents([.year, .month, .day], from: day)
+        parts.hour = 12
+        parts.minute = 0
+        parts.second = 0
+        let noon = calendar.date(from: parts) ?? day
+        return clampedCreationDate(noon, now: now)
     }
 
     /// The day `day` at the clock time of `now`, never later than `now`. Used when a scanned journal entry is

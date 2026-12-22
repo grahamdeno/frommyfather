@@ -1,3 +1,4 @@
+import AVFoundation
 import NotebookCore
 import PhotosUI
 import SwiftUI
@@ -40,6 +41,8 @@ struct WriteView: View {
     @State private var scanError: String?
     @State private var readingScan = false
     @State private var photoPick = false
+    @State private var pickedDay = Date()
+    @State private var cameraDenied = false
     @FocusState private var bodyFocused: Bool
 
     private var draftKey: String { NotebookStore.draftKey(editing: editing) }
@@ -61,6 +64,9 @@ struct WriteView: View {
         if isLegacy { return true }
         return text != startText || title != startTitle || audience != startAudience || !Calendar.current.isDate(createdAt, inSameDayAs: startDate)
     }
+    /// True once the writer moved the note to another day; only then is the date kept with the draft or changed on save.
+    private var dayChanged: Bool { !Calendar.current.isDate(createdAt, inSameDayAs: startDate) }
+    private var chosenDate: Date? { dayChanged ? createdAt : nil }
     private var pageDate: String { Dates.long(createdAt) }
     private var compactPageDate: String { Dates.compact(createdAt) }
     private var longWriting: Bool { Note.looksLong(text) || text.count > 280 }
@@ -148,8 +154,13 @@ struct WriteView: View {
         .onChange(of: audience) { _, _ in keepDraft() }
         .onChange(of: phase) { _, now in
             if now != .active, prepared, !finished, !draftLocked, !isLegacy, hasChanges {
-                store.storeDraft(draftKey, audience: effectiveAudience, text: text, title: showsTitle ? title : "", mustSeal: mustSeal)
+                store.storeDraft(
+                    draftKey, audience: effectiveAudience, text: text, title: showsTitle ? title : "",
+                    mustSeal: mustSeal, createdAt: chosenDate
+                )
             }
+            // A photographed page never shows in the app switcher or behind the lock.
+            if now != .active { closeScanScreens() }
         }
         .onChange(of: audience) { _, now in
             if now == .private, store.privateUnlocked || !mustSeal { epoch = store.lockEpoch }
@@ -162,7 +173,17 @@ struct WriteView: View {
         }
         .privacyCover(showsPrivate: showsPrivate, openedAtEpoch: epoch, close: closeFromCover)
         .onChange(of: store.appLocked) { _, locked in
-            if locked { confirmDiscard = false; confirmCloseNoKey = false }
+            if locked {
+                confirmDiscard = false
+                confirmCloseNoKey = false
+                closeScanScreens()
+            }
+        }
+        .alert(Copy.Write.cameraDenied, isPresented: $cameraDenied) {
+            Button(Copy.Write.openSettings) {
+                if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+            }
+            Button(Copy.Write.cancel, role: .cancel) {}
         }
         .confirmationDialog(Copy.Write.closeLockedNoKey, isPresented: $confirmCloseNoKey, titleVisibility: .visible) {
             Button(Copy.Write.closeAnyway, role: .destructive) { finish() }
@@ -182,7 +203,7 @@ struct WriteView: View {
         .sheet(isPresented: $pickingDate) { dateSheet }
         .confirmationDialog(Copy.Write.scanPage, isPresented: $scanChoice, titleVisibility: .visible) {
             if UIImagePickerController.isSourceTypeAvailable(.camera) {
-                Button(Copy.Write.scanCamera) { showCamera = true }
+                Button(Copy.Write.scanCamera) { openCamera() }
             }
             Button(Copy.Write.scanPhotos) { photoPick = true }
             Button(Copy.Write.cancel, role: .cancel) {}
@@ -232,6 +253,7 @@ struct WriteView: View {
 
     private var dateButton: some View {
         Button {
+            pickedDay = createdAt
             pickingDate = true
         } label: {
             HStack(spacing: 4) {
@@ -287,8 +309,8 @@ struct WriteView: View {
             VStack(alignment: .leading, spacing: 16) {
                 DatePicker(
                     Copy.Write.dateWritten,
-                    selection: $createdAt,
-                    in: ...Date(),
+                    selection: $pickedDay,
+                    in: Self.earliestDate...Date(),
                     displayedComponents: .date
                 )
                 .datePickerStyle(.graphical)
@@ -305,14 +327,49 @@ struct WriteView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") {
-                        createdAt = Note.creationDate(on: createdAt)
+                    Button(Copy.Write.done) {
+                        // Only a different day changes the date: a note keeps its exact time otherwise, and a note
+                        // moved to another day is filed at noon on that day, never later than now.
+                        if !Calendar.current.isDate(pickedDay, inSameDayAs: createdAt) {
+                            createdAt = Calendar.current.isDate(pickedDay, inSameDayAs: startDate)
+                                ? startDate
+                                : Note.noonCreationDate(on: pickedDay)
+                        }
                         pickingDate = false
                     }
                 }
             }
         }
         .presentationDetents([.medium, .large])
+    }
+
+    /// 1 January 1900: the earliest date a note can be filed under.
+    static let earliestDate: Date = Note.earliestCreationDate
+
+    /// Opens the camera, or explains how to allow it when the camera was refused.
+    private func openCamera() {
+        switch AVCaptureDevice.authorizationStatus(for: .video) {
+        case .authorized:
+            showCamera = true
+        case .notDetermined:
+            AVCaptureDevice.requestAccess(for: .video) { granted in
+                Task { @MainActor in
+                    if granted { showCamera = true } else { cameraDenied = true }
+                }
+            }
+        default:
+            cameraDenied = true
+        }
+    }
+
+    /// Closes the camera, the photo picker, the crop screen and the date sheet, and lets go of the photo.
+    private func closeScanScreens() {
+        showCamera = false
+        photoPick = false
+        scanChoice = false
+        pickingDate = false
+        cropImage = nil
+        photoItem = nil
     }
 
     private func loadPhoto(_ item: PhotosPickerItem?) async {
@@ -352,7 +409,7 @@ struct WriteView: View {
 
     /// Keeps the confirmation, then holds the unsaved draft so Undo discard can bring it back.
     private func discardUnsaved() {
-        if !draftLocked, !isLegacy {
+        if !draftLocked, !isLegacy, editing == nil {
             store.holdDiscardedDraft(
                 key: draftKey,
                 audience: effectiveAudience,
@@ -377,7 +434,10 @@ struct WriteView: View {
         let unsaved = hasChanges && !Note.isBlank(parts)
         if !draftLocked && !isLegacy && store.canSealDrafts {
             if unsaved {
-                store.storeDraft(draftKey, audience: effectiveAudience, text: text, title: showsTitle ? title : "", mustSeal: true)
+                store.storeDraft(
+                    draftKey, audience: effectiveAudience, text: text, title: showsTitle ? title : "",
+                    mustSeal: true, createdAt: chosenDate
+                )
             }
             finish()
         } else if unsaved {
@@ -393,7 +453,10 @@ struct WriteView: View {
             store.clearDraft(draftKey)
             return
         }
-        store.keepDraft(draftKey, audience: effectiveAudience, text: text, title: showsTitle ? title : "", mustSeal: mustSeal)
+        store.keepDraft(
+            draftKey, audience: effectiveAudience, text: text, title: showsTitle ? title : "",
+            mustSeal: mustSeal, createdAt: chosenDate
+        )
     }
 
     private func prepare() {
@@ -421,6 +484,14 @@ struct WriteView: View {
         startAudience = audience
         startDate = createdAt
         restoreDraft()
+        // Writing brought back by Undo discard comes straight from memory, with its chosen date.
+        if let held = store.takeRestoredDraft(for: draftKey) {
+            draftLocked = false
+            text = held.text ?? ""
+            title = held.title ?? ""
+            if !isAnswerToPrivate { audience = held.audience }
+            if let date = held.createdAt { createdAt = date }
+        }
         prepared = true
         if editing == nil && !draftLocked { bodyFocused = true }
     }
@@ -442,6 +513,7 @@ struct WriteView: View {
                 text = savedText
                 if !isAnswerToPrivate { audience = savedAudience }
                 if !savedTitle.isEmpty { title = savedTitle }
+                if let date = store.draftDate(draftKey) { createdAt = date }
             }
             if merging && title.isEmpty { title = savedTitle }
         }
@@ -450,11 +522,13 @@ struct WriteView: View {
     private func save() {
         let saved: Bool
         let chosenTitle = showsTitle ? title : nil
-        let filed = Note.clampedCreationDate(createdAt)
         if let editing {
             saved = store.update(editing.id, audience: audience, parts: parts, title: chosenTitle)
-            if saved { store.setCreatedAt(editing.id, to: filed) }
+            // The date changes only when the writer moved the note to another day.
+            if saved, dayChanged { store.setCreatedAt(editing.id, to: Note.clampedCreationDate(createdAt)) }
         } else {
+            // A new note on today's date is filed at the moment it is saved; a backdated one at its chosen date.
+            let filed = dayChanged ? Note.clampedCreationDate(createdAt) : Note.wholeSecond(Date())
             saved = store.add(audience: audience, parts: parts, title: chosenTitle, at: filed)
         }
         if saved {

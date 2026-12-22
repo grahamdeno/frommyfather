@@ -70,6 +70,7 @@ struct SettingsView: View {
 
     private func openFamilyPreview() {
         dismiss()
+        store.familyPreviewRequested = true
         store.openFamilyFromSettings = true
     }
 }
@@ -114,7 +115,7 @@ struct AppLockToggle: View {
     }
 }
 
-/// The Settings gear in each tab's navigation bar. VoiceOver reads Settings.
+/// Settings, as a word in each tab's navigation bar.
 struct SettingsToolbar: ViewModifier {
     @Binding var isPresented: Bool
 
@@ -122,12 +123,12 @@ struct SettingsToolbar: ViewModifier {
         content
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button {
+                    // A word, like every other action in the app.
+                    Button(Copy.Settings.open) {
                         isPresented = true
-                    } label: {
-                        Image(systemName: "gearshape")
                     }
-                    .accessibilityLabel(Copy.Settings.open)
+                    .font(Theme.label.weight(.semibold))
+                    .foregroundStyle(Theme.accent)
                     .accessibilityIdentifier("settings-button")
                 }
             }

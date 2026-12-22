@@ -42,7 +42,8 @@ Everything not listed here uploads and deploys nothing. If you find a trigger th
 - **Repo visibility** stays public (decided 9 Dec 2026) until Graham says otherwise. Nothing about real people,
   and never any of Graham's notes, goes in this repo.
 - **Graham's own words never go in docs.** Read items back as epic, story or requirement; add only what he approves.
-- **Release scope is frozen** once planned. 1.0 is frozen at roadmap epics 1 and 2, as revised 9 Dec 2026 (docs/roadmap.md). New ideas go to 1.1.
+- **Release scope is frozen** once planned. 1.0 is frozen at roadmap epics 1 to 5 (docs/roadmap.md), iPhone only
+  (decided 21 Dec 2026). iPad and Mac wait for a release with a plan for one notebook on several devices. New ideas go to 1.1.
 - **Work on a branch.** Claude opens PRs in the playbook's PR format and merges on Graham's merge go. Nobody reviews
   their own work.
 - **Never wait on builds or CI.** Start them, say what to expect, stop.
@@ -56,7 +57,8 @@ Everything not listed here uploads and deploys nothing. If you find a trigger th
   only, and NotebookCore tests prove a private note never reaches an exported file, even if its text were left unsealed.
   Any change to `App/KeyStore.swift`, `App/NotebookStore.swift` (sealing), `Sealer`, `FamilyExport` or
   `NotebookFile` is always reviewed in full.
-- **On the device.** No account, no server, no analytics, no third-party SDKs, no AI. The only data that leaves the
+- **On the device.** No account, no server, no analytics, no third-party SDKs, no cloud AI. Text recognition for a
+  scanned page runs on the phone (Apple Vision), and the photo is never saved. The only data that leaves the
   app is the family copy in the app's iCloud Drive folder. `scripts/privacy_guard.py` enforces this in CI and in the
   TestFlight workflow, with a self-test.
 - **Never overwrite a notebook this version can't read.** `NotebookFile` refuses a newer schema; the store then stops
@@ -69,10 +71,14 @@ Everything not listed here uploads and deploys nothing. If you find a trigger th
 - Three places: Today (what came back, and a place to write), Notes, Family. The tab bar uses those words, with a
   restrained symbol beside each.
 - No prompts. A note is a blank page; a long one is offered a title.
-- Actions are words, at least 44 points tall. The day's main write and return actions may sit in a filled shape.
+- Actions are words, at least 44 points tall, and never icon-only (a symbol may sit beside a word). The day's main
+  write and return actions may sit in a filled shape.
 - No streaks, mood scores, or guilt copy. No exclamation marks.
 - A note never moves, changes or disappears unless the person did it.
-- Text grows with the person's text size. Light and dark. AA contrast for every pair (docs/design-system/README.md).
+- Text grows with the person's text size. Light and dark. Every text and colour pair meets AA: 4.5:1 for text,
+  3:1 for large text and marks (docs/design-system/README.md has the table).
+- Nothing private on a locked phone: the Lock Screen widget shows no note text or date; Home Screen widget text is
+  marked privacy-sensitive.
 - Copy lives in `App/Copy.swift`; the copy deck in docs/plan.md matches it.
 
 ## Development

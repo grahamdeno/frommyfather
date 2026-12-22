@@ -28,6 +28,7 @@ enum Copy {
         static let writeBack = "Write back"
         static let returnMore = "Return more"
         static let returning = "Returning"
+        static let stopReturning = "Stop returning more"
         static let answer = writeBack
         static let keep = returnMore
         static let kept = returning
@@ -37,7 +38,13 @@ enum Copy {
         static let familyProblem = "Your notes aren't reaching the family folder right now. Open Family to see why."
         static let saved = "Saved"
         static let continueDraft = "Continue your unfinished note"
-        static let continueDraftHint = "On the drive home last night…"
+        static func draftLine(_ when: String?, words: Int) -> String {
+            let length = words == 1 ? "1 word" : "\(words) words"
+            return when.map { "Started \($0) · \(length)" } ?? length
+        }
+        static func privateDraftLine(_ when: String?) -> String {
+            when.map { "Only me · started \($0)" } ?? "Only me"
+        }
         static func anniversaryPage(_ index: Int, of total: Int) -> String { "\(index) of \(total)" }
         static let earlierAnniversary = "Earlier year"
         static let laterAnniversary = "Later year"
@@ -48,6 +55,7 @@ enum Copy {
         static let yearCheckInDismiss = "Not now"
         static let discarded = "Note discarded"
         static let undoDiscard = "Undo discard"
+        static let discardedAnnouncement = "Note discarded. Undo discard is on Today for ten seconds."
         static func lockOffer(_ method: String) -> String {
             "You can lock From My Father so it opens only with \(method)."
         }
@@ -81,12 +89,24 @@ enum Copy {
         static let scanAgain = "Scan again"
         static let scanNotice = "Text from your scan added. Read it over before you save."
         static let dateWritten = "Date written"
+        static let done = "Done"
         static let dateHint = "Dates after today can't be chosen."
         static let scanCamera = "Take a photo"
         static let scanPhotos = "Choose from Photos"
         static let scanCropTitle = "Crop to entry"
         static let scanCropHint = "Drag the corners around the entry you want."
         static let scanRotate = "Rotate"
+        static let scanWholePage = "Whole page"
+        static let scanHandleHint = "Swipe up to move it out, down to move it in."
+        static let handleTopLeft = "Top left corner"
+        static let handleTop = "Top edge"
+        static let handleTopRight = "Top right corner"
+        static let handleRight = "Right edge"
+        static let handleBottomRight = "Bottom right corner"
+        static let handleBottom = "Bottom edge"
+        static let handleBottomLeft = "Bottom left corner"
+        static let handleLeft = "Left edge"
+        static let openSettings = "Open Settings"
         static let scanRead = "Read text"
         static let scanFailed = "The text on that page could not be read. Try another photo, or write the note yourself."
         static let cameraDenied = "From My Father needs the camera to photograph a journal page. You can turn the camera on in the Settings app."
@@ -100,17 +120,19 @@ enum Copy {
         static let lock = "Lock private notes"
         static let edit = "Edit"
         static let delete = "Delete"
-        static let deleteConfirm = "Delete this note? You can undo for a few seconds."
+        static let deleteConfirm = "Delete this note? You can undo it for ten seconds."
         static let edited = "Edited"
         static func answers(_ count: Int) -> String { count == 1 ? "1 answer" : "\(count) answers" }
-        static let deleteWithAnswers = "Delete this note and its answers? You can undo for a few seconds."
+        static let deleteWithAnswers = "Delete this note and its answers? You can undo it for ten seconds."
+        static let noMatch = "No notes match."
         static let cannotOpen = "This private note can't be opened on this phone. Its key isn't here. The key may still arrive from iCloud Keychain, so delete it only if you're sure it never will."
         static let search = "Search notes"
         static let filterAll = "All"
-        static let filterKept = "Kept"
+        static let filterKept = "Returning"
         static let filterAnswered = "Answered"
         static let filterPrivate = "Only me"
         static let deleted = "Note deleted"
+        static let deletedAnnouncement = "Note deleted. Undo is available for ten seconds."
         static let undo = "Undo"
         static let unlockPrivateNotes = "Unlock private notes"
         static let jumpToYear = "Jump to a year"
@@ -131,7 +153,7 @@ enum Copy {
         static func answered(_ date: String) -> String { "Answered \(date)" }
         static let answeringNow = "Answering now"
         static let label = "Your answer"
-        static let deleteConfirm = "Delete this answer? You can undo for a few seconds."
+        static let deleteConfirm = "Delete this answer? You can undo it for ten seconds."
     }
 
     enum AppLock {
@@ -179,7 +201,9 @@ enum Copy {
         static let preview = "Read it as they will"
         static let previewHint = "Opens the Read this first file and this year's notes, exactly as your family will find them."
         static let printBook = "Print or Save Book PDF"
-        static let printBookHint = "Makes a booklet of notes marked For my children, with the Read this first preface, then opens print or share."
+        static let printBookHint = "Makes a booklet of notes marked For my children, with the Read this first preface, then lets you print it or save it as a PDF."
+        static let printChoice = "Print"
+        static let savePDFChoice = "Save PDF"
         static let saveBackup = "Save Backup ZIP"
         static let saveBackupHint = "Saves the Read this first file, every yearly notes file, and the booklet as one ZIP."
         static let statusCard = "Family folder status"

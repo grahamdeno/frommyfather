@@ -248,6 +248,17 @@ enum Dates {
     }
 
     /// A short date that stays on one line beside Scan page: "Sat, Dec 19, 2026".
+    /// "today, 9:14 PM", "yesterday, 9:14 PM", or "Dec 3, 9:14 PM", for when a draft was started.
+    static func draftWhen(_ date: Date, now: Date = Date()) -> String {
+        let time = date.formatted(date: .omitted, time: .shortened)
+        let calendar = Calendar.current
+        if calendar.isDate(date, inSameDayAs: now) { return "today, " + time }
+        if let yesterday = calendar.date(byAdding: .day, value: -1, to: now), calendar.isDate(date, inSameDayAs: yesterday) {
+            return "yesterday, " + time
+        }
+        return date.formatted(.dateTime.month(.abbreviated).day()) + ", " + time
+    }
+
     static func compact(_ date: Date) -> String {
         date.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day().year())
     }

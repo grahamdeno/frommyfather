@@ -47,7 +47,9 @@ rules and item format live there and aren't repeated here.
   5. Plain-text family copy to iCloud Drive with the last copy's status.
   6. The For your family page.
   7. Epic 2, the writing revision (9 Dec 2026).
-  8. Epic 3, the design review fixes (11 Dec 2026).
+  8. Epic 3, the design review fixes (11 Dec 2026), with story 3.9, the app lock (12 Dec 2026).
+  9. Epic 4, the 19 Dec 2026 screens and Phase 2, as amended by epic 5. iPhone only.
+  10. Epic 5, fixes after the review of PRs 6 and 7 (21 Dec 2026).
 - **Purchases approved:** none.
 - **Go-aheads:** merge none yet; test build none yet; ship none yet.
 
@@ -246,8 +248,9 @@ As a writer, I want App lock, the name on the notes, and backup in one Settings 
 - A WidgetKit extension (`com.grahamdeno.frommyfather.widget`) shows today's returned For my children note on the Home Screen (small and medium) and Lock Screen (rectangular).
 - When App lock is on, the widget shows a locked line and no note text. Private note text never appears.
 
-#### 4.3 iPad and Mac
-- The app runs on iPad and as Designed for iPad on Mac. Pages sit in a centered column no wider than 680 pt.
+#### 4.3 iPad and Mac (moved out of 1.0 on 21 Dec 2026)
+- Not in 1.0. The notebook lives on one device, so an iPad or Mac would open empty. Comes back with a plan for one
+  notebook on several devices. The 680 pt column stays in the code.
 
 #### 4.4 Backup and yearly check-in
 - Save Backup ZIP writes Read this first, every Notes YYYY file, and the booklet PDF into one dated ZIP, from Family and Settings.
@@ -261,7 +264,70 @@ As a writer, I want App lock, the name on the notes, and backup in one Settings 
 - Cancel still asks Discard this note? After Discard, Today offers Undo discard for a short time.
 - Welcome does not offer Face ID. After the first saved note, Face ID is offered once. Settings always holds the lock.
 
+#### 4.7 Scan a journal page (built 19 Dec 2026, recorded 21 Dec 2026)
+As a writer, I want to photograph a handwritten page and have its text read on the phone so that old journals can join
+the notebook.
+- Scan page offers Take a photo or Choose from Photos (the system picker; no photo permission).
+- A crop screen frames the entry, with Whole page and Rotate; Read text runs Apple Vision on the phone.
+- The text lands in the page for the writer to read over before saving. The photo is never saved and is let go as soon
+  as it has been read, closed, or the app leaves the screen.
+
+#### 4.8 Date written (recorded 21 Dec 2026; amended by 5.9)
+- The writing page's date can be set to the day a note was written, from 1 January 1900 up to today.
+- A backdated note goes in its own year's family file and counts as an anniversary on its month and day.
+
+#### 4.9 The booklet (recorded 21 Dec 2026; amended by 5.3 and 5.4)
+- Print or Save Book PDF makes a typeset booklet of For my children notes, with Read this first as its preface.
+  Private notes never enter it. The same PDF goes into the backup ZIP.
+
+#### 4.10 Delete with undo (recorded 21 Dec 2026; amended by 5.6)
+- Delete asks first, then the note leaves the lists at once and Undo stays for ten seconds. Nothing is removed from
+  disk until the window ends or the app leaves the screen.
+
+#### 4.11 Search and filters (recorded 21 Dec 2026)
+- Notes has search and the filters All, Returning, Answered and Only me. Locked private text is never searched.
+
+#### 4.12 Same-day paging (recorded 21 Dec 2026)
+- When more than one past note shares today's date, Today pages through them. Page 1 is always the day's chosen note.
+
+#### 4.13 Keep's head start (recorded 21 Dec 2026)
+- Return more moves a note forward by at least 14 days, growing with the notebook's age (one day for every 24 days)
+  up to 60 days, so it still matters after several years. Replaces the fixed 14 days decided 9 Dec 2026.
+
 **Out of scope:** App Intents, Watch, purchases.
+
+### 5. Epic: 1.0 fixes after the review of PRs 6 and 7 (approved 21 Dec 2026)
+
+**Goal:** make 1.0 safe and ready for App Review on iPhone. **Context:** independent Fable review of 21 Dec 2026.
+
+- **5.1 iPhone only.** `TARGETED_DEVICE_FAMILY` 1 for the app and widget; Designed for iPad on Mac off.
+- **5.2 Scanning under the lock.** The camera, photo picker, crop screen and date sheet close, and the photo is let
+  go, when the app lock comes up or the app stops being active. The crop screen is covered in the app switcher.
+- **5.3 Share and print.** One protected temporary folder for the PDF and ZIP, removed when the sheet closes, when the
+  lock comes up and at launch. Share sheets are anchored. Print or Save PDF is a plain choice.
+- **5.4 The booklet never cuts a note.** Long notes flow across pages.
+- **5.5 Scanning reliability and permissions.** Text recognition resumes once. A refused camera explains itself and
+  opens Settings. No photo library permission; the privacy guard refuses it.
+- **5.6 Deleting.** Delete asks first; Undo for deletes and discards lasts ten seconds and is announced to VoiceOver;
+  the banners clear the tab bar.
+- **5.7 Widget.** The Lock Screen shows "A note came back." and nothing else. Home Screen text is privacy-sensitive.
+  A private note shows no date. The widget is refreshed after edits, deletes and undo.
+- **5.8 Screenshot demo mode** exists only in Debug builds and writes no drafts, family copy or widget snapshot.
+- **5.9 Dates.** Only a different day changes a note's date; its time is kept otherwise. A note moved to another day is
+  filed at 12:00 that day, never later than now, never before 1900. A new note on today's date is filed when saved.
+  Drafts keep the chosen date.
+- **5.10 Undo discard never loses writing.** It reopens the sheet with the text, title, audience and date from memory.
+  Edits of saved notes have no Undo discard; Cancel asks first.
+- **5.11 Privacy manifests.** App: CA92.1 and 1C8F.1. Widget: 1C8F.1. The guard checks both.
+- **5.12 Words and accessibility.** The draft line on Today gives when it was started and its length, or "Only me";
+  never text. Return more / Returning everywhere; Write back is the action and Answered the filter. Saved is Ink on
+  Slate and announced. Settings is a word. The crop handles have 44 pt targets, VoiceOver adjustments and a Whole page
+  action. Read it as they will opens the preview from Settings and the yearly check-in. The Family status mark is ink.
+  The year jump follows Reduce Motion. "No notes match." for an empty search.
+- **5.13 Docs match the app** (this list, CLAUDE.md, README, design system, copy deck, what-to-test).
+
+**Steps:** built by Opus in the Product chat on Graham's request (21 Dec 2026); Fable reviews; merge and a test
+build on Graham's go.
 
 ## Small follow-ups
 

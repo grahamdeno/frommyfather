@@ -2,26 +2,35 @@ import Foundation
 import NotebookCore
 
 /// Deterministic demo notes for simulator screenshots. Launch with `-ScreenshotDemo`.
-/// Fictional text only. Never Graham's notes.
+/// Fictional text only. Never Graham's notes. Debug builds only: in a TestFlight or App Store build every flag is
+/// false, whatever the launch arguments say.
 enum ScreenshotSeed {
+    private static func flag(_ name: String) -> Bool {
+        #if DEBUG
+        return ProcessInfo.processInfo.arguments.contains(name)
+        #else
+        return false
+        #endif
+    }
+
     static var isEnabled: Bool {
-        ProcessInfo.processInfo.arguments.contains("-ScreenshotDemo")
+        flag("-ScreenshotDemo")
     }
 
     static var openWrite: Bool {
-        ProcessInfo.processInfo.arguments.contains("-ScreenshotWrite")
+        flag("-ScreenshotWrite")
     }
 
     static var openDetail: Bool {
-        ProcessInfo.processInfo.arguments.contains("-ScreenshotDetail")
+        flag("-ScreenshotDetail")
     }
 
     static var openSettings: Bool {
-        ProcessInfo.processInfo.arguments.contains("-ScreenshotSettings")
+        flag("-ScreenshotSettings")
     }
 
     static var scrollFamily: Bool {
-        ProcessInfo.processInfo.arguments.contains("-ScreenshotFamilyScroll")
+        flag("-ScreenshotFamilyScroll")
     }
 
     static func apply(to notebook: inout Notebook, now: Date = Date(), calendar: Calendar = .current) {

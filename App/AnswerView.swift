@@ -143,6 +143,12 @@ struct AnswerView: View {
         epoch = store.lockEpoch
         audience = original.audience
         restoreDraft()
+        // Writing brought back by Undo discard comes straight from memory.
+        if let held = store.takeRestoredDraft(for: draftKey) {
+            draftLocked = false
+            text = held.text ?? ""
+            if original.audience != .private { audience = held.audience }
+        }
         prepared = true
         if !draftLocked { focused = true }
     }

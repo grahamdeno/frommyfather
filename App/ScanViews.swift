@@ -2,16 +2,25 @@ import SwiftUI
 import UIKit
 import Vision
 
+/// Holds the text Vision found. Written by the request's handler and read after `perform` returns, on the same
+/// background queue.
+private final class RecognizedText: @unchecked Sendable {
+    var text: String?
+}
+
 /// On-device text recognition. Nothing leaves the phone.
 enum PageOCR {
     static func recognize(_ image: UIImage) async -> String? {
         guard let cgImage = image.cgImage else { return nil }
         return await withCheckedContinuation { continuation in
+            // The continuation is resumed in exactly one place: after `perform` returns or throws. The request's
+            // completion handler only collects the text.
+            let result = RecognizedText()
             let request = VNRecognizeTextRequest { request, _ in
                 let observations = (request.results as? [VNRecognizedTextObservation]) ?? []
                 let lines = observations.compactMap { $0.topCandidates(1).first?.string }
                 let text = lines.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
-                continuation.resume(returning: text.isEmpty ? nil : text)
+                result.text = text.isEmpty ? nil : text
             }
             request.recognitionLevel = .accurate
             request.usesLanguageCorrection = true
@@ -19,6 +28,7 @@ enum PageOCR {
             DispatchQueue.global(qos: .userInitiated).async {
                 do {
                     try handler.perform([request])
+                    continuation.resume(returning: result.text)
                 } catch {
                     continuation.resume(returning: nil)
                 }
@@ -139,34 +149,61 @@ struct CropScanView: View {
                 }
             }
 
-            HStack {
-                Button(Copy.Write.cancel, action: onCancel)
-                    .font(Theme.action)
-                    .foregroundStyle(.white)
-                    .frame(minHeight: Theme.minTarget)
-                Spacer()
-                Button {
-                    working = PageOCR.rotateClockwise(working)
-                } label: {
-                    Label(Copy.Write.scanRotate, systemImage: "rotate.right")
-                        .font(Theme.action)
-                        .foregroundStyle(.white)
-                        .frame(minHeight: Theme.minTarget)
+            ViewThatFits(in: .horizontal) {
+                HStack {
+                    cancelButton
+                    Spacer()
+                    wholePageButton
+                    Spacer()
+                    rotateButton
+                    Spacer()
+                    readButton
                 }
-                Spacer()
-                Button(Copy.Write.scanRead) {
-                    onRead(PageOCR.crop(working, normalized: crop))
+                VStack(alignment: .leading, spacing: 4) {
+                    readButton
+                    wholePageButton
+                    rotateButton
+                    cancelButton
                 }
-                .font(Theme.action)
-                .foregroundStyle(Theme.ink)
-                .padding(.horizontal, 16)
-                .frame(minHeight: Theme.minTarget)
-                .background(Theme.paper, in: Capsule())
             }
             .padding(.horizontal, 20)
             .padding(.vertical, 12)
         }
         .background(Color.black.ignoresSafeArea())
+        // A photographed journal page is private until it is read: never in the app switcher or behind the lock.
+        .privacyCover(showsPrivate: true)
+    }
+
+    private var cancelButton: some View {
+        Button(Copy.Write.cancel, action: onCancel)
+            .font(Theme.action)
+            .foregroundStyle(.white)
+            .frame(minHeight: Theme.minTarget)
+    }
+
+    private var wholePageButton: some View {
+        Button(Copy.Write.scanWholePage) { crop = CGRect(x: 0, y: 0, width: 1, height: 1) }
+            .font(Theme.action)
+            .foregroundStyle(.white)
+            .frame(minHeight: Theme.minTarget)
+    }
+
+    private var rotateButton: some View {
+        Button(Copy.Write.scanRotate) { working = PageOCR.rotateClockwise(working) }
+            .font(Theme.action)
+            .foregroundStyle(.white)
+            .frame(minHeight: Theme.minTarget)
+    }
+
+    private var readButton: some View {
+        Button(Copy.Write.scanRead) {
+            onRead(PageOCR.crop(working, normalized: crop))
+        }
+        .font(Theme.action)
+        .foregroundStyle(Theme.ink)
+        .padding(.horizontal, 16)
+        .frame(minHeight: Theme.minTarget)
+        .background(Theme.paper, in: Capsule())
     }
 
     private func fittedRect(imageSize: CGSize, in bounds: CGSize) -> CGRect {
@@ -202,13 +239,21 @@ struct CropOverlay: View {
                 .frame(width: rect.width, height: rect.height)
                 .position(x: rect.midX, y: rect.midY)
             ForEach(Handle.allCases, id: \.self) { handle in
+                // A 22 pt dot inside a 44 pt touch area. VoiceOver moves each handle with swipe up and down.
                 Circle()
                     .fill(Color.white)
                     .frame(width: 22, height: 22)
                     .overlay(Circle().stroke(Theme.accent, lineWidth: 2))
+                    .frame(width: Theme.minTarget, height: Theme.minTarget)
+                    .contentShape(Rectangle())
                     .position(handle.point(in: rect))
                     .gesture(drag(handle))
+                    .accessibilityElement()
                     .accessibilityLabel(handle.label)
+                    .accessibilityHint(Copy.Write.scanHandleHint)
+                    .accessibilityAdjustableAction { direction in
+                        nudge(handle, outward: direction == .increment)
+                    }
             }
         }
     }
@@ -233,19 +278,38 @@ struct CropOverlay: View {
             }
     }
 
+    /// Moves a handle 5% of the page outward (bigger crop) or inward, for VoiceOver.
+    private func nudge(_ handle: Handle, outward: Bool) {
+        let step: CGFloat = outward ? 0.05 : -0.05
+        var minX = crop.minX, maxX = crop.maxX, minY = crop.minY, maxY = crop.maxY
+        switch handle {
+        case .topLeft: minX -= step; minY -= step
+        case .top: minY -= step
+        case .topRight: maxX += step; minY -= step
+        case .right: maxX += step
+        case .bottomRight: maxX += step; maxY += step
+        case .bottom: maxY += step
+        case .bottomLeft: minX -= step; maxY += step
+        case .left: minX -= step
+        }
+        minX = max(0, minX); minY = max(0, minY); maxX = min(1, maxX); maxY = min(1, maxY)
+        let next = CGRect(x: minX, y: minY, width: maxX - minX, height: maxY - minY)
+        if next.width >= 0.12, next.height >= 0.12 { crop = next }
+    }
+
     enum Handle: CaseIterable {
         case topLeft, top, topRight, right, bottomRight, bottom, bottomLeft, left
 
         var label: String {
             switch self {
-            case .topLeft: return "Top left corner"
-            case .top: return "Top edge"
-            case .topRight: return "Top right corner"
-            case .right: return "Right edge"
-            case .bottomRight: return "Bottom right corner"
-            case .bottom: return "Bottom edge"
-            case .bottomLeft: return "Bottom left corner"
-            case .left: return "Left edge"
+            case .topLeft: return Copy.Write.handleTopLeft
+            case .top: return Copy.Write.handleTop
+            case .topRight: return Copy.Write.handleTopRight
+            case .right: return Copy.Write.handleRight
+            case .bottomRight: return Copy.Write.handleBottomRight
+            case .bottom: return Copy.Write.handleBottom
+            case .bottomLeft: return Copy.Write.handleBottomLeft
+            case .left: return Copy.Write.handleLeft
             }
         }
 

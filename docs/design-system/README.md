@@ -12,10 +12,22 @@ Paper and ink. The app should feel like a notebook, not a dashboard.
 | Muted (labels) | #5F6878 | #9AA2B4 | 5.0 / 7.1 | |
 | Accent (Prussian, actions and chosen states) | #2B5EA8 | #5C8FE6 | 5.7 / 5.6 | 2.5 / 2.6 |
 | Danger (Delete, Discard) | #9E3B33 | #E07A72 | 6.0 / 6.2 | |
-| Slate (Only me tint, quiet fills) | #E4E8EE | #2A313D | decorative | |
+| Slate (Only me tint, quiet fills) | #E4E8EE | #2A313D | background | |
 | Rule (borders) | #D9D4C8 | #2F2E3C | decorative only | |
 
 Increase Contrast versions: Accent #1E4582 / #8FB0EE, Muted #3F4756 / #C2C8D4, Rule #8C8578 / #6A6982.
+
+Text on the raised surfaces (checked 21 Dec 2026, light / dark):
+
+| Text | On Paper elevated | On Slate |
+|---|---|---|
+| Ink | 15.2 / 13.4 | 13.1 / 10.7 |
+| Muted | 5.3 / 6.4 | 4.6 / 5.1 |
+| Accent | 6.1 / 5.1 | 5.2 / 4.1 (fails in dark: no accent text on Slate) |
+| Danger | 6.3 / 5.6 | not used |
+
+The accent sits 2.5:1 against the ink, so it is never the only thing that marks an action or a chosen state: a
+filled shape, an underline or the word itself always does too.
 
 The accent marks actions and chosen states. Filled buttons use white text in light mode and dark ground text in dark
 mode, so the label meets AA on the accent. Problems stay in ink, with their first sentence in semibold. Delete uses
@@ -26,8 +38,9 @@ the archival crimson, and the word Delete is always shown.
   sheet once a note runs long, reads at `.body` serif. Time-voice lines ("From you, a year ago today", answer dates)
   use New York italic. Place headings (Notes, Family) are `.largeTitle` serif in the page.
 - **Spacing:** 28 pt page padding; 20 pt at accessibility Dynamic Type sizes. 12 to 28 pt between groups. Screens
-  under the tab bar keep 96 pt of bottom scroll space so the last line clears the floating tab bar. On iPad and
-  Mac, pages sit in a centered column no wider than 680 pt.
+  under the tab bar keep 96 pt of bottom scroll space so the last line clears the floating tab bar. Undo banners
+  sit 64 pt (scaled with text size) above the bottom edge. 1.0 is iPhone only; the 680 pt reading column stays in
+  the code for later.
 - **Fields:** the writing sheet sits on elevated paper. Other fields may keep a muted underline.
 - **Motion:** the day's returned note fades in over 0.6 s, once; with Reduce Motion on it simply appears. The title
   field on a long note eases in; Reduce Motion shows it at once. Buttons use a short press fade and a small scale,
@@ -59,8 +72,7 @@ Source: `App/Theme.swift`, `App/Assets.xcassets`.
 
 ## Rules
 
-- Actions are words. A symbol may sit beside a word; it is never the only label. The Settings gear is the one
-  toolbar exception, and VoiceOver still reads Settings.
+- Actions are words. A symbol may sit beside a word; it is never the only label. Settings is the word Settings.
 - One job per screen.
 - No streaks, mood scores, or guilt copy.
 - Never color alone: the words say it.

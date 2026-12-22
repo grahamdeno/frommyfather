@@ -20,6 +20,15 @@ public struct WidgetSnapshot: Codable, Equatable, Sendable {
         self.body = body
         self.dateLine = dateLine
     }
+
+    /// The only line the Lock Screen shows: never note text or a date.
+    public var lockScreenLine: String {
+        switch kind {
+        case .locked: return WidgetContent.lockedHeading
+        case .note, .privateReturned: return WidgetContent.lockScreenNote
+        case .empty: return WidgetContent.emptyHeading
+        }
+    }
 }
 
 public enum WidgetContent {
@@ -30,6 +39,7 @@ public enum WidgetContent {
     public static let privateHeading = "A private note came back."
     public static let privateBody = "Open From My Father to read it."
     public static let noteHeading = "From you"
+    public static let lockScreenNote = "A note came back."
 
     /// Builds the widget's snapshot. When the app lock is on, note text is left out.
     /// Only a For them note's readable text is included, and only while the lock is off.
@@ -47,7 +57,8 @@ public enum WidgetContent {
             return WidgetSnapshot(kind: .empty, heading: emptyHeading, body: emptyBody, dateLine: "")
         }
         if returned.audience == .private {
-            return WidgetSnapshot(kind: .privateReturned, heading: privateHeading, body: privateBody, dateLine: dateLine)
+            // A private note's date says when something private was written: it stays out too.
+            return WidgetSnapshot(kind: .privateReturned, heading: privateHeading, body: privateBody, dateLine: "")
         }
         let text = readableText(title: title, parts: parts ?? returned.parts)
         return WidgetSnapshot(kind: .note, heading: noteHeading, body: text, dateLine: dateLine)

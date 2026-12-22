@@ -58,20 +58,31 @@ struct ReturnedNoteWidgetView: View {
     @Environment(\.widgetFamily) private var family
 
     var body: some View {
-        VStack(alignment: .leading, spacing: family == .accessoryRectangular ? 2 : 8) {
-            Text(entry.snapshot.heading)
-                .font(family == .accessoryRectangular ? .caption.weight(.semibold) : .system(.subheadline, design: .serif))
+        if family == .accessoryRectangular {
+            // The Lock Screen can be read by anyone holding the phone: a heading only, never note text or a date.
+            Text(entry.snapshot.lockScreenLine)
+                .font(.caption.weight(.semibold))
                 .foregroundStyle(Color("Ink"))
-            if !entry.snapshot.dateLine.isEmpty, family != .accessoryRectangular {
-                Text(entry.snapshot.dateLine)
-                    .font(.caption)
-                    .foregroundStyle(Color("Muted"))
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        } else {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(entry.snapshot.heading)
+                    .font(.system(.subheadline, design: .serif))
+                    .foregroundStyle(Color("Ink"))
+                if !entry.snapshot.dateLine.isEmpty {
+                    Text(entry.snapshot.dateLine)
+                        .font(.caption)
+                        .foregroundStyle(Color("Muted"))
+                        .privacySensitive()
+                }
+                // Hidden by iOS while the phone is locked; shown after Face ID unlocks it.
+                Text(entry.snapshot.body)
+                    .font(.system(.body, design: .serif))
+                    .foregroundStyle(Color("Ink"))
+                    .lineLimit(family == .systemSmall ? 4 : 6)
+                    .privacySensitive(entry.snapshot.kind == .note)
             }
-            Text(entry.snapshot.body)
-                .font(family == .accessoryRectangular ? .caption : .system(.body, design: .serif))
-                .foregroundStyle(Color("Ink"))
-                .lineLimit(family == .systemSmall ? 4 : 6)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 }

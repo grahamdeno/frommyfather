@@ -52,7 +52,12 @@ ALLOWED_WIDGET_ENTITLEMENTS = {
 ALLOWED_USAGE_KEYS = {
     "NSFaceIDUsageDescription",
     "NSCameraUsageDescription",
-    "NSPhotoLibraryUsageDescription",
+}
+
+# Both targets declare why they use UserDefaults (CA92.1 for the app's own settings, 1C8F.1 for the app group).
+PRIVACY_MANIFESTS = {
+    "App/PrivacyInfo.xcprivacy": {"CA92.1", "1C8F.1"},
+    "Widget/PrivacyInfo.xcprivacy": {"1C8F.1"},
 }
 
 
@@ -75,7 +80,7 @@ def violations_in_plist(data):
     found = []
     for key in data:
         if key.startswith("NS") and key.endswith("UsageDescription") and key not in ALLOWED_USAGE_KEYS:
-            found.append(("permission", f"{key}: From My Father asks only for Face ID, the camera, and a chosen photo"))
+            found.append(("permission", f"{key}: From My Father asks only for Face ID and the camera (photos come from the system picker, which needs no permission)"))
     if data.get("NSAppTransportSecurity"):
         found.append(("network", "NSAppTransportSecurity must not be set"))
     return found
@@ -118,8 +123,27 @@ def swift_files():
             yield path
 
 
+def violations_in_manifest(data, required):
+    found = []
+    if data.get("NSPrivacyTracking"):
+        found.append(("manifest", "NSPrivacyTracking must be false"))
+    reasons = set()
+    for entry in data.get("NSPrivacyAccessedAPITypes", []):
+        reasons.update(entry.get("NSPrivacyAccessedAPITypeReasons", []))
+    for reason in sorted(required - reasons):
+        found.append(("manifest", f"required API reason {reason} is not declared"))
+    return found
+
+
 def check_repo():
     problems = []
+    for rel, required in PRIVACY_MANIFESTS.items():
+        manifest = ROOT / rel
+        if not manifest.exists():
+            problems.append((manifest, "manifest", "privacy manifest is missing"))
+            continue
+        for name, why in violations_in_manifest(plistlib.loads(manifest.read_bytes()), required):
+            problems.append((manifest, name, why))
     for path in swift_files():
         if path.name == "Package.swift":
             continue
@@ -194,8 +218,16 @@ def self_test():
         failures.append("extra permission not caught")
     if violations_in_plist({"NSFaceIDUsageDescription": "x"}):
         failures.append("false alarm on Face ID")
-    if violations_in_plist({"NSCameraUsageDescription": "x", "NSPhotoLibraryUsageDescription": "x"}):
-        failures.append("false alarm on camera or photo library")
+    if violations_in_plist({"NSCameraUsageDescription": "x"}):
+        failures.append("false alarm on camera")
+    if not violations_in_plist({"NSPhotoLibraryUsageDescription": "x"}):
+        failures.append("photo library permission not caught")
+    if not violations_in_manifest({"NSPrivacyAccessedAPITypes": []}, {"1C8F.1"}):
+        failures.append("missing app group reason not caught")
+    if violations_in_manifest(
+        {"NSPrivacyAccessedAPITypes": [{"NSPrivacyAccessedAPITypeReasons": ["CA92.1", "1C8F.1"]}]}, {"CA92.1", "1C8F.1"}
+    ):
+        failures.append("false alarm on a complete privacy manifest")
     if not violations_in_package('.package(url: "https://github.com/x/y", from: "1.0.0")'):
         failures.append("remote package not caught")
     if not violations_in_plist({"NSAppTransportSecurity": {"NSAllowsArbitraryLoads": True}}):
